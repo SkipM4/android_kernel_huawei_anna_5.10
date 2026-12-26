@@ -70,6 +70,9 @@ __read_mostly unsigned int predl_window_size =
 __read_mostly unsigned int predl_do_predict;
 #endif
 
+/* Zero denotes an uninitialized window or task timestamp. */
+#define WALT_FIRST_WINDOW_START 1ULL
+
 static unsigned int sync_cpu;
 static ktime_t ktime_last;
 static __read_mostly bool walt_ktime_suspended;
@@ -2143,6 +2146,10 @@ void walt_update_task_ravg(struct task_struct *p, struct rq *rq,
 	if (walt_disabled || !rq->window_start)
 		return;
 
+	/* Before the first tick ktime can still be zero on the boot CPU. */
+	if (unlikely(!wallclock && rq->window_start == WALT_FIRST_WINDOW_START))
+		return;
+
 	lockdep_assert_rq_held(rq);
 
 	raw_spin_lock_irqsave(&rq->walt_update_lock, flags);
@@ -2207,9 +2214,9 @@ void walt_set_window_start(struct rq *rq, struct rq_flags *rf)
 		return;
 
 	if (cpu_of(rq) == sync_cpu) {
-		rq->window_start = 1;
+		rq->window_start = WALT_FIRST_WINDOW_START;
 #ifdef CONFIG_SCHED_PRED_LOAD
-		rq->predl_window_start = 1;
+		rq->predl_window_start = WALT_FIRST_WINDOW_START;
 #endif
 	} else {
 		struct rq *sync_rq = cpu_rq(sync_cpu);
