@@ -1870,7 +1870,7 @@ static void get_isc_fatal_dts(struct device_node *np, struct iscd_info *iscd)
 static void fatal_isc_init(struct device_node *np, struct iscd_info *iscd)
 {
 	spin_lock_init(&iscd->boot_complete);
-	iscd_create_sysfs(iscd);
+	mutex_init(&iscd->iscd_lock);
 	get_isc_fatal_dts(np, iscd);
 	get_isc_trigger_dts(np, iscd);
 	get_isc_limit_dts(np, iscd);
@@ -1881,7 +1881,6 @@ static void fatal_isc_init(struct device_node *np, struct iscd_info *iscd)
 	INIT_DELAYED_WORK(&iscd->isc_limit_work, isc_limit_monitor_work);
 	INIT_WORK(&iscd->fatal_isc_uevent_work, __fatal_isc_uevent);
 
-	iscd->fatal_isc_action = FATAL_ISC_ACTION_DMD_ONLY;
 	BLOCKING_INIT_NOTIFIER_HEAD(&iscd->isc_limit_func_head);
 	iscd->fatal_isc_direct_chg_limit_soc_nb.notifier_call =
 		fatal_isc_direct_chg_limit_soc;
@@ -1891,16 +1890,19 @@ static void fatal_isc_init(struct device_node *np, struct iscd_info *iscd)
 		isc_listen_to_charge_event;
 	iscd->fatal_isc_ocv_update_nb.notifier_call = fatal_isc_ocv_update;
 	iscd->fatal_isc_dsm_report_nb.notifier_call = fatal_isc_dsm_report;
-	set_fatal_isc_action(iscd);
+	set_fatal_isc_action(iscd, FATAL_ISC_ACTION_DMD_ONLY);
 
 	/* isc history datum initalization */
 	if (iscd->fatal_isc_trigger_type != INVALID_ISC_JUDGEMENT) {
+		power_event_bnc_register(POWER_BNT_CHG,
+			&iscd->isc_listen_to_charge_event_nb);
 		/* set fatal_isc_hist.magic_num which is version of isc history datum */
 		iscd->fatal_isc_hist.magic_num = (unsigned int)iscd->iscd_file_magic_num;
 		/* init fatal_isc_hist by splash2 file, here wair for splash2 mounted */
 		schedule_delayed_work(&iscd->isc_splash2_work,
 			msecs_to_jiffies(WAIT_FOR_SPLASH2_START));
 	}
+	iscd_create_sysfs(iscd);
 	iscd_core_info("fatal isc trigger type was %u\n",
 			iscd->fatal_isc_trigger_type);
 }
@@ -2014,6 +2016,9 @@ static int iscd_remove(struct platform_device *pdev)
 	struct iscd_info *iscd = platform_get_drvdata(pdev);
 
 	if (iscd != NULL) {
+		if (iscd->fatal_isc_trigger_type != INVALID_ISC_JUDGEMENT)
+			power_event_bnc_unregister(POWER_BNT_CHG,
+				&iscd->isc_listen_to_charge_event_nb);
 		devm_kfree(&pdev->dev, iscd);
 		iscd = NULL;
 	}

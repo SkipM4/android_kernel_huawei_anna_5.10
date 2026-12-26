@@ -17,7 +17,7 @@
 
 #include "battery_iscd.h"
 
-void set_fatal_isc_action(struct iscd_info *iscd);
+void set_fatal_isc_action(struct iscd_info *iscd, unsigned int actions);
 void fatal_isc_protection(struct iscd_info *iscd, unsigned long event);
 void iscd_create_sysfs(struct iscd_info *iscd);
 void coul_core_get_iscd_info(struct device_node *np, struct iscd_info *iscd);

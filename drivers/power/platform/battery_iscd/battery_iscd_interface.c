@@ -15,54 +15,35 @@
 
 #include "battery_iscd_interface.h"
 
-void set_fatal_isc_action(struct iscd_info *iscd)
+void set_fatal_isc_action(struct iscd_info *iscd, unsigned int actions)
 {
-	if (iscd == NULL) {
-		iscd_core_err("iscd is Null found in %s\n", __func__);
-		return;
+	const struct {
+		unsigned int mask;
+		struct notifier_block *nb;
+	} handlers[] = {
+		{ BIT(NORAML_CHARGING_ACTION), &iscd->fatal_isc_chg_limit_soc_nb },
+		{ BIT(UPLOAD_UEVENT_ACTION), &iscd->fatal_isc_uevent_notify_nb },
+		{ BIT(DIRECT_CHARGING_ACTION), &iscd->fatal_isc_direct_chg_limit_soc_nb },
+		{ BIT(UPDATE_OCV_ACTION), &iscd->fatal_isc_ocv_update_nb },
+		{ BIT(UPLOAD_DMD_ACTION), &iscd->fatal_isc_dsm_report_nb },
+	};
+	unsigned int changed, i;
+
+	/* Multiple sysfs readers can request the same transition out of DMD-only mode. */
+	mutex_lock(&iscd->iscd_lock);
+	changed = iscd->fatal_isc_action ^ actions;
+	for (i = 0; i < ARRAY_SIZE(handlers); i++) {
+		if (!(changed & handlers[i].mask))
+			continue;
+		if (actions & handlers[i].mask)
+			blocking_notifier_chain_register(&iscd->isc_limit_func_head,
+				handlers[i].nb);
+		else
+			blocking_notifier_chain_unregister(&iscd->isc_limit_func_head,
+				handlers[i].nb);
 	}
-
-	if (iscd->fatal_isc_trigger_type)
-		power_event_bnc_cond_register(POWER_BNT_CHG,
-			&iscd->isc_listen_to_charge_event_nb);
-	else
-		power_event_bnc_unregister(POWER_BNT_CHG,
-			&iscd->isc_listen_to_charge_event_nb);
-
-	if (iscd->fatal_isc_action & BIT(NORAML_CHARGING_ACTION))
-		blocking_notifier_chain_register(&iscd->isc_limit_func_head,
-			&iscd->fatal_isc_chg_limit_soc_nb);
-	else
-		blocking_notifier_chain_unregister(&iscd->isc_limit_func_head,
-			&iscd->fatal_isc_chg_limit_soc_nb);
-
-	if (iscd->fatal_isc_action & BIT(UPLOAD_UEVENT_ACTION))
-		blocking_notifier_chain_register(&iscd->isc_limit_func_head,
-			&iscd->fatal_isc_uevent_notify_nb);
-	else
-		blocking_notifier_chain_unregister(&iscd->isc_limit_func_head,
-			&iscd->fatal_isc_uevent_notify_nb);
-
-	if (iscd->fatal_isc_action & BIT(DIRECT_CHARGING_ACTION))
-		blocking_notifier_chain_register(&iscd->isc_limit_func_head,
-			&iscd->fatal_isc_direct_chg_limit_soc_nb);
-	else
-		blocking_notifier_chain_unregister(&iscd->isc_limit_func_head,
-			&iscd->fatal_isc_direct_chg_limit_soc_nb);
-
-	if (iscd->fatal_isc_action & BIT(UPDATE_OCV_ACTION))
-		blocking_notifier_chain_register(&iscd->isc_limit_func_head,
-			&iscd->fatal_isc_ocv_update_nb);
-	else
-		blocking_notifier_chain_unregister(&iscd->isc_limit_func_head,
-			&iscd->fatal_isc_ocv_update_nb);
-
-	if (iscd->fatal_isc_action & BIT(UPLOAD_DMD_ACTION))
-		blocking_notifier_chain_register(&iscd->isc_limit_func_head,
-			&iscd->fatal_isc_dsm_report_nb);
-	else
-		blocking_notifier_chain_unregister(&iscd->isc_limit_func_head,
-			&iscd->fatal_isc_dsm_report_nb);
+	iscd->fatal_isc_action = actions;
+	mutex_unlock(&iscd->iscd_lock);
 }
 
 void fatal_isc_protection(struct iscd_info *iscd, unsigned long event)
@@ -92,8 +73,7 @@ static ssize_t isc_show(struct device *dev, struct device_attribute *attr,
 			sizeof("Error") - 1, "%s", "Error");
 	}
 
-	iscd->fatal_isc_action = iscd->fatal_isc_action_dts;
-	set_fatal_isc_action(iscd);
+	set_fatal_isc_action(iscd, iscd->fatal_isc_action_dts);
 	spin_lock(&iscd->boot_complete);
 	iscd->app_ready = 1;
 
@@ -134,8 +114,7 @@ static ssize_t isc_shutdown_status_show(struct device *dev,
 	} else if (iscd->uevent_wait_for_send && iscd->has_reported) {
 		iscd->uevent_wait_for_send = 0;
 		spin_unlock(&iscd->boot_complete);
-		iscd->fatal_isc_action = iscd->fatal_isc_action_dts;
-		set_fatal_isc_action(iscd);
+		set_fatal_isc_action(iscd, iscd->fatal_isc_action_dts);
 		fatal_isc_protection(iscd, ISC_LIMIT_BOOT_STAGE);
 	} else {
 		spin_unlock(&iscd->boot_complete);
@@ -328,6 +307,7 @@ static ssize_t isc_dmd_only_store(struct device *dev,
 	struct device_attribute *attr, const char *buf, size_t count)
 {
 	struct iscd_info *iscd = dev_get_drvdata(dev);
+	unsigned int actions = 0;
 	long val = 0;
 
 	if (iscd == NULL) {
@@ -338,16 +318,15 @@ static ssize_t isc_dmd_only_store(struct device *dev,
 	if (kstrtol(buf, DEC, &val) < 0)
 		return -EINVAL;
 	val = !!val;
-	iscd->fatal_isc_action = 0;
 	if (iscd->fatal_isc_trigger_type != INVALID_ISC_JUDGEMENT) {
 		if (val != FATAL_ISC_DMD_ONLY) {
-			iscd->fatal_isc_action |= BIT(NORAML_CHARGING_ACTION);
-			iscd->fatal_isc_action |= BIT(DIRECT_CHARGING_ACTION);
-			iscd->fatal_isc_action |= BIT(UPLOAD_UEVENT_ACTION);
+			actions |= BIT(NORAML_CHARGING_ACTION);
+			actions |= BIT(DIRECT_CHARGING_ACTION);
+			actions |= BIT(UPLOAD_UEVENT_ACTION);
 		}
-		iscd->fatal_isc_action |= BIT(UPLOAD_DMD_ACTION);
+		actions |= BIT(UPLOAD_DMD_ACTION);
 	}
-	set_fatal_isc_action(iscd);
+	set_fatal_isc_action(iscd, actions);
 	return count;
 }
 
