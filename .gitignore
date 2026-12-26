@@ -1,0 +1,13 @@
+# Local build, bring-up and workspace files
+/out/
+/build/
+/images/
+/.tmp/
+/.codex-tmp/
+/*.img
+/*.log
+/*.tmp
+/docs/BUILD_LOG.md
+AGENTS.md
+CLAUDE.md
+GEMINI.md
