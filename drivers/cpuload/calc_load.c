@@ -299,26 +299,6 @@ int send_to_user_netlink(int data)
 }
 
 /*lint -save -e501 -e64 -e507 -e644 -e64 -e409*/
-static u64 get_idle_time(int cpu)
-{
-	u64 idle;
-	u64 idle_time = -1ULL;
-
-	if (cpu_online(cpu))
-		idle_time = get_cpu_idle_time_us(cpu, NULL);
-
-	if (idle_time == -1ULL)
-		/* !NO_HZ or cpu offline so we can rely on cpustat.idle */
-		idle = kcpustat_cpu(cpu).cpustat[CPUTIME_IDLE];
-	else
-#if (KERNEL_VERSION(4, 14, 0) <= LINUX_VERSION_CODE)
-		idle = idle_time * NSEC_PER_USEC;
-#else
-		idle = usecs_to_cputime64(idle_time);
-#endif
-	return idle;
-}
-
 static u64 get_iowait_time(int cpu)
 {
 	u64 iowait;
@@ -360,7 +340,7 @@ static void get_cpu_time(void)
 		busy_time += kcpustat_cpu(i).cpustat[CPUTIME_SYSTEM];
 
 		total_time = busy_time;
-		total_time += get_idle_time(i);
+		total_time += get_idle_time(&kcpustat_cpu(i), i);
 		total_time += get_iowait_time(i);
 		total_time += kcpustat_cpu(i).cpustat[CPUTIME_IRQ];
 		total_time += kcpustat_cpu(i).cpustat[CPUTIME_SOFTIRQ];
