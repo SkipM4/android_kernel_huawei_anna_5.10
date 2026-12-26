@@ -28,6 +28,7 @@
 #include <linux/ioctl.h>
 #include <linux/security.h>
 #include <linux/hugetlb.h>
+#include <linux/pgsize_migration.h>
 #include <chipset_common/security/kshield.h>
 
 int sysctl_unprivileged_userfaultfd __read_mostly;
@@ -1512,7 +1513,7 @@ static int userfaultfd_register(struct userfaultfd_ctx *ctx,
 		 * the current one has not been updated yet.
 		 */
 		vm_write_begin(vma);
-		WRITE_ONCE(vma->vm_flags, new_flags);
+		WRITE_ONCE(vma->vm_flags, vma_pad_fixup_flags(vma, new_flags));
 		rcu_assign_pointer(vma->vm_userfaultfd_ctx.ctx, ctx);
 		vm_write_end(vma);
 
@@ -1695,7 +1696,7 @@ static int userfaultfd_unregister(struct userfaultfd_ctx *ctx,
 		 * the current one has not been updated yet.
 		 */
 		vm_write_begin(vma);
-		WRITE_ONCE(vma->vm_flags, new_flags);
+		WRITE_ONCE(vma->vm_flags, vma_pad_fixup_flags(vma, new_flags));
 		rcu_assign_pointer(vma->vm_userfaultfd_ctx.ctx, NULL);
 		vm_write_end(vma);
 

@@ -78,9 +78,6 @@
 
 /*-------------------------------------------------------------------------*/
 
-// randomly generated ethernet address
-static u8	node_id [ETH_ALEN];
-
 #ifdef CONFIG_CDC_DRIVER
 static u8 x1_tbox_mac_addr[ETH_ALEN] = { 0x18, 0x1F, 0xF1, 0x01, 0x00, 0x04 };
 static u8 x1_apa_mac_addr[ETH_ALEN] = { 0x18, 0x1F, 0xF1, 0x01, 0x01, 0x04 };
@@ -168,12 +165,13 @@ EXPORT_SYMBOL_GPL(usbnet_get_endpoints);
 
 int usbnet_get_ethernet_addr(struct usbnet *dev, int iMACAddress)
 {
+	u8		addr[ETH_ALEN];
 	int 		tmp = -1, ret;
 	unsigned char	buf [13];
 
 	ret = usb_string(dev->udev, iMACAddress, buf, sizeof buf);
 	if (ret == 12)
-		tmp = hex2bin(dev->net->dev_addr, buf, 6);
+		tmp = hex2bin(addr, buf, 6);
 	if (tmp < 0) {
 		dev_dbg(&dev->udev->dev,
 			"bad MAC string %d fetch, %d\n", iMACAddress, tmp);
@@ -181,6 +179,7 @@ int usbnet_get_ethernet_addr(struct usbnet *dev, int iMACAddress)
 			ret = -EINVAL;
 		return ret;
 	}
+	eth_hw_addr_set(dev->net, addr);
 	return 0;
 }
 EXPORT_SYMBOL_GPL(usbnet_get_ethernet_addr);
@@ -1753,16 +1752,15 @@ usbnet_probe (struct usb_interface *udev, const struct usb_device_id *prod)
 #ifdef CONFIG_CDC_DRIVER
 	if ((vendor_id == X1_TBOX_VENDOR_ID) &&
 		(product_id == X1_TBOX_PRODUCT_ID)) {
-		strcpy (net->name, "eth101");
+		strscpy(net->name, "eth101", sizeof(net->name));
 		netif_info(dev, probe, dev->net, "tbox register\n");
 	} else if ((vendor_id == X1_APA_VENDOR_ID) &&
 		(product_id == X1_APA_PRODUCT_ID)) {
-		strcpy (net->name, "eth102");
+		strscpy(net->name, "eth102", sizeof(net->name));
 		netif_info(dev, probe, dev->net, "apa register\n");
 	} else {
 #endif
-		strcpy (net->name, "usb%d");
-		memcpy (net->dev_addr, node_id, sizeof node_id);
+		strscpy(net->name, "usb%d", sizeof(net->name));
 #ifdef CONFIG_CDC_DRIVER
 	}
 #endif
@@ -1790,13 +1788,13 @@ usbnet_probe (struct usb_interface *udev, const struct usb_device_id *prod)
 		if ((dev->driver_info->flags & FLAG_ETHER) != 0 &&
 		    ((dev->driver_info->flags & FLAG_POINTTOPOINT) == 0 ||
 		     (net->dev_addr [0] & 0x02) == 0))
-			strcpy (net->name, "eth%d");
+			strscpy(net->name, "eth%d", sizeof(net->name));
 		/* WLAN devices should always be named "wlan%d" */
 		if ((dev->driver_info->flags & FLAG_WLAN) != 0)
-			strcpy(net->name, "wlan%d");
+			strscpy(net->name, "wlan%d", sizeof(net->name));
 		/* WWAN devices should always be named "wwan%d" */
 		if ((dev->driver_info->flags & FLAG_WWAN) != 0)
-			strcpy(net->name, "wwan%d");
+			strscpy(net->name, "wwan%d", sizeof(net->name));
 
 		/* devices that cannot do ARP */
 		if ((dev->driver_info->flags & FLAG_NOARP) != 0)
@@ -1838,9 +1836,9 @@ usbnet_probe (struct usb_interface *udev, const struct usb_device_id *prod)
 		goto out4;
 	}
 
-	/* let userspace know we have a random address */
-	if (ether_addr_equal(net->dev_addr, node_id))
-		net->addr_assign_type = NET_ADDR_RANDOM;
+	/* this flags the device for user space */
+	if (!is_valid_ether_addr(net->dev_addr))
+		eth_hw_addr_random(net);
 
 	if ((dev->driver_info->flags & FLAG_WLAN) != 0)
 		SET_NETDEV_DEVTYPE(net, &wlan_type);
@@ -1861,16 +1859,16 @@ usbnet_probe (struct usb_interface *udev, const struct usb_device_id *prod)
 #ifdef CONFIG_CDC_DRIVER
 	if ((vendor_id == X1_TBOX_VENDOR_ID) &&
 		(product_id == X1_TBOX_PRODUCT_ID)) {
-		memcpy (net->dev_addr, x1_tbox_mac_addr, sizeof x1_tbox_mac_addr);
+		eth_hw_addr_set(net, x1_tbox_mac_addr);
 		netif_info(dev, probe, dev->net, "tbox_mac = %pM\n", net->dev_addr);
 	} else if ((vendor_id == X1_APA_VENDOR_ID) &&
 		(product_id == X1_APA_PRODUCT_ID)) {
-		memcpy (net->dev_addr, x1_apa_mac_addr, sizeof x1_apa_mac_addr);
+		eth_hw_addr_set(net, x1_apa_mac_addr);
 		netif_info(dev, probe, dev->net, "apa_mac = %pM\n", net->dev_addr);
 	} else if ((vendor_id == C385_TBOX_VENDOR_ID) &&
 		(product_id == C385_TBOX_PRODUCT_ID)) {
-		strcpy (net->name, "eth101");
-		memcpy (net->dev_addr, c385_tbox_mac_addr, sizeof c385_tbox_mac_addr);
+		strscpy(net->name, "eth101", sizeof(net->name));
+		eth_hw_addr_set(net, c385_tbox_mac_addr);
 		netif_info(dev, probe, dev->net, "name =  %s, tbox_mac = %pM\n", net->name, net->dev_addr);
 	}
 #endif
@@ -2283,7 +2281,6 @@ static int __init usbnet_init(void)
 	BUILD_BUG_ON(
 		sizeof_field(struct sk_buff, cb) < sizeof(struct skb_data));
 
-	eth_random_addr(node_id);
 	return 0;
 }
 module_init(usbnet_init);

@@ -57,6 +57,7 @@ __mutex_init(struct mutex *lock, const char *name, struct lock_class_key *key)
 #ifdef CONFIG_HW_VIP_THREAD
 	lock->vip_dep_task = NULL;
 #endif
+	android_init_oem_data(lock, 1);
 
 	debug_mutex_init(lock, name, key);
 }
