@@ -46,6 +46,10 @@
 #ifdef CONFIG_CGROUP_IOLIMIT
 #include <linux/iolimit_cgroup.h>
 #endif
+#ifndef __GENKSYMS__
+#include <trace/hooks/mm.h>
+#endif
+
 #include "internal.h"
 
 /*
@@ -1122,6 +1126,11 @@ do_holes:
 				put_page(page);
 				goto out;
 			}
+			trace_android_vh_io_statistics(dio->inode->i_mapping,
+					sdio->block_in_file >> sdio->blkfactor,
+					this_chunk_blocks >> sdio->blkfactor,
+					iov_iter_rw(sdio->iter) == READ, true);
+
 			sdio->next_block_for_io += this_chunk_blocks;
 
 			sdio->block_in_file += this_chunk_blocks;
