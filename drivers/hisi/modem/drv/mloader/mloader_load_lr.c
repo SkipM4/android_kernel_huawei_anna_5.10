@@ -85,7 +85,7 @@ int mloader_load_ccpu_sec_image(char *file_name, const char *image_name, const c
         return ret;
     }
 
-    ret = load_image(file_name, MODEM, image->ddr_addr, image->ddr_size, 0);
+    ret = mloader_load_image(file_name, MODEM, image->ddr_addr, image->ddr_size, 0);
     if (ret) {
         mloader_print_err("load image MODEM fail, ret = 0x%x\n", ret);
         return ret;

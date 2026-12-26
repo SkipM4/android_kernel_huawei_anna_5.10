@@ -223,7 +223,7 @@ int load_data_to_secos(const char *file_name, u32 offset, u32 size, enum SVC_SEC
 #if (((defined CONFIG_TZDRIVER) && (defined CONFIG_LOAD_SEC_IMAGE)) || \
     ((defined CONFIG_TRUSTZONE_HM) && (defined CONFIG_LOAD_SEC_IMAGE)))
 
-s32 load_image(char *file_name, enum SVC_SECBOOT_IMG_TYPE ecoretype, u32 run_addr, u32 ddr_size, u32 index)
+s32 mloader_load_image(char *file_name, enum SVC_SECBOOT_IMG_TYPE ecoretype, u32 run_addr, u32 ddr_size, u32 index)
 {
     s32 ret;
     int readed_bytes;
@@ -266,7 +266,7 @@ int bsp_mloader_load_image(char *file_name, enum SVC_SECBOOT_IMG_TYPE ecoretype,
 {
     int ret;
     osl_sem_down(&g_mloader_load_img_sem);
-    ret = load_image(file_name, ecoretype, run_addr, ddr_size, 0);
+    ret = mloader_load_image(file_name, ecoretype, run_addr, ddr_size, 0);
     osl_sem_up(&g_mloader_load_img_sem);
     if (ret) {
         mloader_print_err("load image %s fail, ret = %d\n", file_name, ret);
@@ -325,7 +325,7 @@ int bsp_mloader_verify_single_image(const char *file_name, enum SVC_SECBOOT_IMG_
     return ret;
 }
 #else
-s32 load_image(char *file_name, enum SVC_SECBOOT_IMG_TYPE ecoretype, u32 run_addr, u32 ddr_size, u32 index)
+s32 mloader_load_image(char *file_name, enum SVC_SECBOOT_IMG_TYPE ecoretype, u32 run_addr, u32 ddr_size, u32 index)
 {
     return 0;
 }

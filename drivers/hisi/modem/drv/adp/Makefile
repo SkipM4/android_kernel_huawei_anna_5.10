@@ -3,23 +3,23 @@
 #
 
 -include $(srctree)/drivers/hisi/modem/config/product/$(OBB_PRODUCT_NAME)/$(OBB_MODEM_CUST_CONFIG_DIR)/config/balong_product_config.mk
-KBUILD_CPPFLAGS += -Idrivers/hisi/modem/drv/icc
-KBUILD_CPPFLAGS += -Idrivers/hisi/modem/drv/rtc
-KBUILD_CPPFLAGS += -Idrivers/hisi/modem/drv/nvim
-KBUILD_CPPFLAGS += -Idrivers/hisi/modem/drv/mem
-KBUILD_CPPFLAGS += -Idrivers/hisi/modem/drv/om \
-                   -Idrivers/hisi/modem/drv/om/common \
-                   -Idrivers/hisi/modem/drv/om/dump \
-                   -Idrivers/hisi/modem/drv/om/log
-KBUILD_CPPFLAGS += -Idrivers/hisi/modem/drv/udi
-KBUILD_CPPFLAGS += -Idrivers/hisi/modem/drv/balong_timer
-KBUILD_CPPFLAGS += -Idrivers/hisi/modem/drv/hds
-KBUILD_CPPFLAGS += -Idrivers/usb/gadget
-KBUILD_CPPFLAGS += -Idrivers/hisi/modem/drv/diag/scm \
-                   -Idrivers/hisi/modem/drv/diag/cpm \
-                   -Idrivers/hisi/modem/drv/diag/debug \
-                   -Idrivers/hisi/modem/drv/diag/ppm \
-                   -Idrivers/hisi/modem/drv/socp/soft_decode
+KBUILD_CPPFLAGS += -I$(srctree)/drivers/hisi/modem/drv/icc
+KBUILD_CPPFLAGS += -I$(srctree)/drivers/hisi/modem/drv/rtc
+KBUILD_CPPFLAGS += -I$(srctree)/drivers/hisi/modem/drv/nvim
+KBUILD_CPPFLAGS += -I$(srctree)/drivers/hisi/modem/drv/mem
+KBUILD_CPPFLAGS += -I$(srctree)/drivers/hisi/modem/drv/om \
+                   -I$(srctree)/drivers/hisi/modem/drv/om/common \
+                   -I$(srctree)/drivers/hisi/modem/drv/om/dump \
+                   -I$(srctree)/drivers/hisi/modem/drv/om/log
+KBUILD_CPPFLAGS += -I$(srctree)/drivers/hisi/modem/drv/udi
+KBUILD_CPPFLAGS += -I$(srctree)/drivers/hisi/modem/drv/balong_timer
+KBUILD_CPPFLAGS += -I$(srctree)/drivers/hisi/modem/drv/hds
+KBUILD_CPPFLAGS += -I$(srctree)/drivers/usb/gadget
+KBUILD_CPPFLAGS += -I$(srctree)/drivers/hisi/modem/drv/diag/scm \
+                   -I$(srctree)/drivers/hisi/modem/drv/diag/cpm \
+                   -I$(srctree)/drivers/hisi/modem/drv/diag/debug \
+                   -I$(srctree)/drivers/hisi/modem/drv/diag/ppm \
+                   -I$(srctree)/drivers/hisi/modem/drv/socp/soft_decode
 
 ifneq ($(strip $(CFG_ATE_VECTOR)),YES)
 obj-y           += adp_ipc.o

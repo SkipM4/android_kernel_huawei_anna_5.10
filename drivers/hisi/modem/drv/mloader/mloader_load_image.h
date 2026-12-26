@@ -97,7 +97,7 @@ extern int mloader_load_and_verify_dtb_data(ccpu_img_info_s *image);
 // load image
 int bsp_mloader_load_image_unsec(const char *file_name, unsigned long image_addr, u32 *image_size, u32 ddr_size,
                                  u32 image_offset);
-s32 load_image(char *file_name, enum SVC_SECBOOT_IMG_TYPE ecoretype, u32 run_addr, u32 ddr_size, u32 index);
+s32 mloader_load_image(char *file_name, enum SVC_SECBOOT_IMG_TYPE ecoretype, u32 run_addr, u32 ddr_size, u32 index);
 // load lr
 void mloader_start_load_lr(void);
 void mloader_load_lr_img(void);

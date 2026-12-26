@@ -398,7 +398,7 @@ int mloader_load_patch_image(enum modem_patch_type patch_type, const ccpu_img_in
             if (patch_type == LR_PATCH) {
                 /* modem的patch需要放到modem的ddr空间，所以获得的是modem的image信息 */
                 core_type = patch_type == LR_PATCH ? MODEM_COLD_PATCH : MODEM_COMM_IMG;
-                ret = load_image(file_name, core_type, image->ddr_addr, image->ddr_size, index);
+                ret = mloader_load_image(file_name, core_type, image->ddr_addr, image->ddr_size, index);
             }
             g_patch_ret[patch_type].load_ret_val = ret;
             if (ret) {
