@@ -5325,6 +5325,9 @@ static inline void free_the_page(struct page *page, unsigned int order)
 
 void __free_pages(struct page *page, unsigned int order)
 {
+	/* get PageHead before we drop reference */
+	int head = PageHead(page);
+
 #ifdef CONFIG_MM_LB
 	BUG_ON(PageLB(page) || PageLB(page + ((1 << order) - 1)));
 #endif
@@ -5334,10 +5337,10 @@ void __free_pages(struct page *page, unsigned int order)
 		page_trace_hook(__GFP_HIGHMEM, (unsigned char)DFX_MEM_FREE, _RET_IP_, page, order);/*lint !e571*/
 #endif
 		free_the_page(page, order);
-	}
-	else if (!PageHead(page))
+	} else if (!head) {
 		while (order-- > 0)
 			free_the_page(page + (1 << order), order);
+	}
 }
 EXPORT_SYMBOL(__free_pages);
 

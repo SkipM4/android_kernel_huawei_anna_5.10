@@ -5309,10 +5309,11 @@ static noinline void __schedule_bug(struct task_struct *prev)
 		pr_err("Preemption disabled at:");
 		print_ip_sym(KERN_ERR, preempt_disable_ip);
 	}
-#ifndef CONFIG_DFX_BB_DEBUG
-	if (panic_on_warn)
+#ifdef CONFIG_DFX_BB_DEBUG
+	panic("scheduling while atomic\n");
+#else
+	check_panic_on_warn("scheduling while atomic");
 #endif
-		panic("scheduling while atomic\n");
 
 	trace_android_rvh_schedule_bug(prev);
 
