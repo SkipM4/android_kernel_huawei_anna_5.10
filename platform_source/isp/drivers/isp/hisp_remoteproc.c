@@ -31,6 +31,7 @@
 #include <uapi/linux/sched/types.h>
 #include <linux/sched/rt.h>
 #include <linux/kthread.h>
+#include <linux/virtio_ids.h>
 #include <uapi/linux/virtio_ring.h>
 #include <global_ddr_map.h>
 #include <asm/cacheflush.h>
@@ -61,6 +62,7 @@
 #define HISP_VDEV_NAME_SIZE     64
 #define RPROC_NAME_SIZE         32
 #define ISP_RPMSG_VQ_SIZE       (0x40000)
+#define VIRTIO_ID_HISP_RPMSG    31
 
 #define DTS_COMP_NAME           "hisilicon,isp"
 #define ISP_RSC_TABLE_SIZE      (0x1000)
@@ -812,12 +814,24 @@ static hisp_handle_resource_t hisp_loading_handlers[RSC_QUERY_ID_MAX] = {
 	[RSC_VQUEUE_QUERY_ID]     = hisp_nsec_handle_vqmem,
 };
 
+static void hisp_rproc_fixup_vdevs(struct rproc *rproc)
+{
+	struct rproc_vdev *rvdev;
+
+	/* Match the ISP's private RPMsg ID without altering the firmware table. */
+	list_for_each_entry(rvdev, &rproc->rvdevs, node) {
+		if (rvdev->id == VIRTIO_ID_HISP_RPMSG)
+			rvdev->id = VIRTIO_ID_RPMSG;
+	}
+}
+
 static int hisp_rproc_start(struct rproc *rproc)
 {
 	struct hisp_rproc *hproc = rproc->priv;
 	struct rproc_cache_entry *tmp = NULL;
 	int ret;
 
+	hisp_rproc_fixup_vdevs(rproc);
 	ret = hisp_device_start();
 	if (ret != 0) {
 		pr_err("%s: hisp_device_start fail.%d\n", __func__, ret);
@@ -855,6 +869,7 @@ static int hisp_rproc_attach(struct rproc *rproc)
 	struct rproc_cache_entry *tmp = NULL;
 	int ret;
 
+	hisp_rproc_fixup_vdevs(rproc);
 	ret = hisp_device_attach(rproc);
 	if (ret != 0) {
 		pr_err("%s: hisp_device_attach fail.%d\n", __func__, ret);

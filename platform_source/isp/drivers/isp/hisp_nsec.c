@@ -601,7 +601,7 @@ int hisp_nsec_handle_vqmem(struct rproc *rproc, void *fw_rsc, int offset)
 	const struct fw_rsc_carveout *rsc = fw_rsc;
 	struct hisp_nsec *dev = &hisp_nsec_dev;
 
-	/* ANA maps the buffers after virtio-rpmsg allocates them, not at parse time. */
+	/* The RPMsg buffers are mapped after virtio registration, not at parse time. */
 	if (rsc->da != dev->vqda || !rsc->len ||
 	    rsc->flags != (IOMMU_READ | IOMMU_WRITE)) {
 		dev_err(&rproc->dev, "invalid ISP vqueue at %#x, size %#x, flags %#x\n",
