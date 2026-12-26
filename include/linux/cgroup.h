@@ -72,7 +72,8 @@ struct css_task_iter {
 };
 
 extern struct cgroup_root cgrp_dfl_root;
-extern struct css_set init_css_set;
+extern struct ext_css_set init_ext_css_set;
+#define init_css_set init_ext_css_set.cset
 extern atomic_t g_css_inc_0;
 extern atomic_t g_css_dec_0;
 extern atomic_t g_css_mg_freeed;
