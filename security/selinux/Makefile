@@ -16,6 +16,8 @@ else
 selinux-y += ss/policydb.o
 endif
 
+selinux-$(CONFIG_ANDROID_VENDOR_HOOKS) += vendor_hooks.o
+
 selinux-$(CONFIG_SECURITY_NETWORK_XFRM) += xfrm.o
 
 selinux-$(CONFIG_NETLABEL) += netlabel.o
