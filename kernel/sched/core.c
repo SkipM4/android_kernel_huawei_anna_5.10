@@ -3716,6 +3716,13 @@ try_to_wake_up(struct task_struct *p, unsigned int state, int wake_flags)
 	if (READ_ONCE(p->on_rq) && ttwu_runnable(p, wake_flags))
 		goto unlock;
 
+	/* Fair and RT report the measured delay at enqueue with schedstats. */
+	if (trace_sched_blocked_reason_enabled() &&
+	    (p->state & TASK_UNINTERRUPTIBLE) &&
+	    (!schedstat_enabled() || (p->sched_class != &fair_sched_class &&
+				      p->sched_class != &rt_sched_class)))
+		trace_sched_blocked_reason(p, 0);
+
 #ifdef CONFIG_SMP
 	/*
 	 * Ensure we load p->on_cpu _after_ p->on_rq, otherwise it would be
@@ -8501,6 +8508,7 @@ void idle_task_exit(void)
 		finish_arch_post_lock_switch();
 	}
 
+	scs_task_reset(current);
 	/* finish_cpu(), as ran on the BP, will clean up the active_mm state */
 }
 

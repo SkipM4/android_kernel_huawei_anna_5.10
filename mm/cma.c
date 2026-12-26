@@ -30,6 +30,7 @@
 #include <linux/slab.h>
 #include <linux/log2.h>
 #include <linux/cma.h>
+#include <linux/swap.h>
 #include <linux/highmem.h>
 #include <linux/io.h>
 #include <linux/kmemleak.h>
@@ -585,6 +586,7 @@ struct page *cma_alloc(struct cma *cma, size_t count, unsigned int align,
 	if (bitmap_count > bitmap_maxno)
 		goto out;
 
+	lru_cache_disable();
 	for (;;) {
 		struct acr_info info = {0};
 
@@ -671,6 +673,8 @@ struct page *cma_alloc(struct cma *cma, size_t count, unsigned int align,
 			start = bitmap_no + mask + 1;
 		}
 	}
+
+	lru_cache_enable();
 
 #ifdef CONFIG_MM_CMA_DEBUG
 	if (ret) {
