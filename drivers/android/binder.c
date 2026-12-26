@@ -3231,6 +3231,7 @@ static int binder_proc_transaction(struct binder_transaction *t,
 	struct binder_priority node_prio;
 	bool oneway = !!(t->flags & TF_ONE_WAY);
 	bool pending_async = false;
+	bool skip = false;
 #ifdef CONFIG_HW_BINDER_SCHED
 	int task_qos;
 	int proc_attr = get_from_proc_attr(t);
@@ -3262,14 +3263,16 @@ static int binder_proc_transaction(struct binder_transaction *t,
 		return proc->is_frozen ? BR_FROZEN_REPLY : BR_DEAD_REPLY;
 	}
 
+	trace_android_vh_binder_proc_transaction_entry(proc, t,
+		&thread, node->debug_id, pending_async, !oneway, &skip);
 
 #ifdef CONFIG_HW_BINDER_SCHED
 	task_qos = get_qos_and_update_binder_work_params(proc, t);
-	if ((!thread) && (!pending_async))
+	if (!thread && !pending_async && !skip)
 		thread = binder_select_thread_by_qos_ilocked(
 			proc, task_qos, oneway, t, proc_attr);
 #else
-	if (!thread && !pending_async)
+	if (!thread && !pending_async && !skip)
 		thread = binder_select_thread_ilocked(proc);
 #endif
 
@@ -3524,8 +3527,8 @@ static void binder_transaction(struct binder_proc *proc,
 						ref->node, &target_proc,
 						&return_error);
 			} else {
-				binder_user_error("%d:%d got transaction to invalid handle\n",
-						  proc->pid, thread->pid);
+				binder_user_error("%d:%d got transaction to invalid handle, %u\n",
+						  proc->pid, thread->pid, tr->target.handle);
 				return_error = BR_FAILED_REPLY;
 			}
 			binder_proc_unlock(proc);
@@ -5080,6 +5083,10 @@ retry:
 		size_t trsize = sizeof(*trd);
 
 		binder_inner_proc_lock(proc);
+		trace_android_vh_binder_select_worklist_ilocked(&list, thread,
+						proc, wait_for_proc_work);
+		if (list)
+			goto skip;
 		if (!binder_worklist_empty_ilocked(&thread->todo))
 			list = &thread->todo;
 #ifdef CONFIG_HW_BINDER_SCHED
@@ -5104,7 +5111,7 @@ retry:
 				goto retry;
 			break;
 		}
-
+skip:
 		if (end - ptr < sizeof(tr) + 4) {
 			binder_inner_proc_unlock(proc);
 			break;
