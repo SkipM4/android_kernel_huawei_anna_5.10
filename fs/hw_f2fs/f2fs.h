@@ -1561,6 +1561,7 @@ enum cp_reason_type {
 	CP_SPEC_LOG_NUM,
 	CP_RECOVER_DIR,
 	CP_DEDUPED,
+	CP_XATTR_DIR,	/* Used by the shared fsync trace formatter. */
 };
 
 enum iostat_type {
