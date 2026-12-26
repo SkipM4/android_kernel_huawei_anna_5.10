@@ -271,6 +271,7 @@ void hisp_mempool_exit(void);
 
 /* hisp nsec api in hisp_nsec.c */
 int hisp_nsec_bin_mode(void);
+int hisp_nsec_handle_vqmem(struct rproc *rproc, void *fw_rsc, int offset);
 int hisp_wakeup_binload_kthread(void);
 u64 hisp_nsec_get_remap_pa(void);
 u64 hisp_get_ispcpu_shrmem_nsecpa(void);

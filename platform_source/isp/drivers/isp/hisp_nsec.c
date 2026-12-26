@@ -42,6 +42,7 @@ struct hisp_nsec {
 	int loadbin;
 	unsigned int isp_bin_state;
 	unsigned int vqda;
+	u32 vq_len;
 	dma_addr_t isp_bw_pa;
 	u64 pgd_base;
 	void *isp_bw_va;
@@ -595,6 +596,22 @@ static int hisp_nsec_bootimg_release(struct rproc *rproc)
 	return 0;
 }
 
+int hisp_nsec_handle_vqmem(struct rproc *rproc, void *fw_rsc, int offset)
+{
+	const struct fw_rsc_carveout *rsc = fw_rsc;
+	struct hisp_nsec *dev = &hisp_nsec_dev;
+
+	/* ANA maps the buffers after virtio-rpmsg allocates them, not at parse time. */
+	if (rsc->da != dev->vqda || !rsc->len ||
+	    rsc->flags != (IOMMU_READ | IOMMU_WRITE)) {
+		dev_err(&rproc->dev, "invalid ISP vqueue at %#x, size %#x, flags %#x\n",
+			rsc->da, rsc->len, rsc->flags);
+		return -EINVAL;
+	}
+	dev->vq_len = rsc->len;
+	return 0;
+}
+
 static int hisp_nsec_vqmem_map(struct rproc *rproc)
 {
 	struct hisp_nsec *dev = &hisp_nsec_dev;
@@ -611,6 +628,11 @@ static int hisp_nsec_vqmem_map(struct rproc *rproc)
 	}
 
 	hisp_rproc_get_vqmem(rproc, &pa, &size, &flags);
+	if (dev->vq_len && dev->vq_len != size) {
+		dev_err(&rproc->dev, "ISP vqueue size %#zx, expected %#x\n",
+			size, dev->vq_len);
+		return -EINVAL;
+	}
 	ret = iommu_map(domain, dev->vqda, pa, size, flags);
 	if (ret != 0) {
 		pr_err("%s iommu_map failed: ret %d len\n",

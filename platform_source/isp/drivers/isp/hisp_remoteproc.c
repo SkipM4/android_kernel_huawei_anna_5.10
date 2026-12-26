@@ -80,12 +80,14 @@ enum hisp_fw_resource_type {
 	RSC_SHARED_QUERY_ID,
 	RSC_VINRG0_QUERY_ID,
 	RSC_VINRG1_QUERY_ID,
+	RSC_VQUEUE_QUERY_ID,
 	RSC_QUERY_ID_MAX,
-	RSC_RDRMEM               = 128,
+	RSC_RDRMEM               = RSC_VENDOR_START,
 	RSC_DYNMEM,
 	RSC_SHARED_PARA,
 	RSC_VRING0MEM,
 	RSC_VRING1MEM,
+	RSC_VQUEUEMEM,
 	RSC_MAX,
 };
 
@@ -571,6 +573,10 @@ static int hisp_release_dynmem(struct rproc *rproc,
 	struct sg_table *table = (struct sg_table *)mem->priv;
 	size_t unmapped = 0;
 
+	/* Parsing allocates the SG table before remoteproc calls ->alloc(). */
+	if (!mem->va)
+		goto free_table;
+
 	if (hproc->domain) {
 		if (hisp_smmuv3_mode()) {
 			unmapped = mm_iommu_unmap_fast(dev->parent,
@@ -587,26 +593,9 @@ static int hisp_release_dynmem(struct rproc *rproc,
 	}
 
 	hisp_mem_unmap_kernel(mem->va);
+free_table:
 	hisp_free_dynmem_sg_table(table);
 	hproc->imgva = NULL;
-
-	return 0;
-}
-
-static int hisp_alloc_mem_common(struct rproc *rproc,
-		struct rproc_mem_entry *mem)
-{
-	struct hisp_rproc *hproc = rproc->priv;
-	int ret;
-
-	if (hproc->domain) {
-		ret = iommu_map(hproc->domain, mem->da, (u64)mem->dma,
-					mem->len, mem->flags);
-		if (ret) {
-			pr_err("%s, iommu_map failed: %d\n", __func__, ret);
-			return ret;
-		}
-	}
 
 	return 0;
 }
@@ -636,6 +625,26 @@ static int hisp_release_mem_common(struct rproc *rproc,
 	return 0;
 }
 
+static int hisp_alloc_mem_common(struct rproc *rproc,
+		struct rproc_mem_entry *mem)
+{
+	struct hisp_rproc *hproc = rproc->priv;
+	int ret;
+
+	if (!hproc->domain)
+		return 0;
+
+	ret = iommu_map(hproc->domain, mem->da, mem->dma, mem->len, mem->flags);
+	if (ret) {
+		pr_err("%s, iommu_map failed: %d\n", __func__, ret);
+		return ret;
+	}
+
+	/* Resource parsing can fail before remoteproc has mapped any carveouts. */
+	mem->release = hisp_release_mem_common;
+	return 0;
+}
+
 /**
  * hisp_handle_vringmem() - handle the vring memory
  * @rproc: the remote processor
@@ -660,7 +669,7 @@ static int hisp_handle_vringmem(struct rproc *rproc,
 	pr_debug("%s: vring mem%d pa is 0x%llx\n", __func__, index, hproc->vring[index].pa);
 	mem = rproc_mem_entry_init(dev, hproc->vring[index].va,
 			hproc->vring[index].pa, rsc->len, rsc->da,
-			hisp_alloc_mem_common, hisp_release_mem_common, rsc->name);
+			hisp_alloc_mem_common, NULL, rsc->name);
 	if (mem == NULL) {
 		pr_err("%s, Can't allocate memory entry structure\n", __func__);
 		return -ENOMEM;
@@ -703,7 +712,7 @@ static int hisp_handle_shrmem(struct rproc *rproc,
 	pa = hisp_get_ispcpu_shrmem_pa();
 	pr_debug("%s: sharemem pa is 0x%llx\n", __func__, pa);
 	mem = rproc_mem_entry_init(dev, NULL, (u32)pa, rsc->len, rsc->da,
-			hisp_alloc_mem_common, hisp_release_mem_common, rsc->name);
+			hisp_alloc_mem_common, NULL, rsc->name);
 	if (mem == NULL) {
 		pr_err("%s, Can't allocate memory entry structure\n", __func__);
 		return -ENOMEM;
@@ -772,7 +781,7 @@ static int hisp_handle_rdrmem(struct rproc *rproc,
 	pa = (dma_addr_t)hisp_rdr_addr_get();
 	pr_debug("%s: rdr mem pa is 0x%llx\n", __func__, pa);
 	mem = rproc_mem_entry_init(dev, NULL, pa, rsc->len, rsc->da,
-			hisp_alloc_mem_common, hisp_release_mem_common, rsc->name);
+			hisp_alloc_mem_common, NULL, rsc->name);
 	if (mem == NULL) {
 		pr_err("%s, Can't allocate memory entry structure\n", __func__);
 		return -ENOMEM;
@@ -800,6 +809,7 @@ static hisp_handle_resource_t hisp_loading_handlers[RSC_QUERY_ID_MAX] = {
 	[RSC_SHARED_QUERY_ID]     = hisp_handle_shrmem,
 	[RSC_VINRG0_QUERY_ID]     = hisp_handle_vring0mem,
 	[RSC_VINRG1_QUERY_ID]     = hisp_handle_vring1mem,
+	[RSC_VQUEUE_QUERY_ID]     = hisp_nsec_handle_vqmem,
 };
 
 static int hisp_rproc_start(struct rproc *rproc)
