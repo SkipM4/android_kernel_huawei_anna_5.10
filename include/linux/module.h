@@ -613,6 +613,7 @@ static inline bool within_module(unsigned long addr, const struct module *mod)
 
 /* Search for module by name: must hold module_mutex. */
 struct module *find_dfx_module(const char *name, size_t len);
+/* Search for module by name: must be in a RCU-sched critical section. */
 struct module *find_module(const char *name);
 
 struct symsearch {
