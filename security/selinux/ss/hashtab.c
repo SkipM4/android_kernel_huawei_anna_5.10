@@ -37,18 +37,25 @@ static u32 hashtab_compute_size(u32 nel)
 
 int hashtab_init(struct hashtab *h, u32 nel_hint)
 {
-	h->size = hashtab_compute_size(nel_hint);
-	h->nel = 0;
-	if (!h->size)
-		return 0;
+	u32 size = hashtab_compute_size(nel_hint);
 
+	/* should already be zeroed, but better be safe */
+	h->nel = 0;
+	h->size = 0;
+	h->htable = NULL;
+
+	if (size) {
 #ifdef CONFIG_HKIP_SELINUX_PROT
-	unsigned long size = h->size * sizeof(*h->htable);
-	h->htable = pmalloc(&selinux_pool, size, PRMEM_NO_FLAGS);
+		h->htable = pmalloc(&selinux_pool, size * sizeof(*h->htable),
+				    PRMEM_NO_FLAGS);
 #else
-	h->htable = kcalloc(h->size, sizeof(*h->htable), GFP_KERNEL);
+		h->htable = kcalloc(size, sizeof(*h->htable), GFP_KERNEL);
 #endif
-	return h->htable ? 0 : -ENOMEM;
+		if (!h->htable)
+			return -ENOMEM;
+		h->size = size;
+	}
+	return 0;
 }
 
 int __hashtab_insert(struct hashtab *h, struct hashtab_node **dst,
