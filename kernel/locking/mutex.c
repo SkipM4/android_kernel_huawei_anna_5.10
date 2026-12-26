@@ -1069,6 +1069,7 @@ __mutex_lock_common(struct mutex *lock, long state, unsigned int subclass,
 				goto err;
 		}
 
+		trace_android_vh_mutex_start_check_new_owner(lock);
 #ifdef CONFIG_HW_VIP_THREAD
 		mutex_dynamic_vip_enqueue(lock, current);
 #endif

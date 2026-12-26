@@ -5274,6 +5274,7 @@ void __free_pages(struct page *page, unsigned int order)
 #ifdef CONFIG_MM_LB
 	BUG_ON(PageLB(page) || PageLB(page + ((1 << order) - 1)));
 #endif
+	trace_android_vh_free_pages(page, order);
 	if (put_page_testzero(page)) {
 #ifdef CONFIG_DFX_MEM_TRACE
 		page_trace_hook(__GFP_HIGHMEM, (unsigned char)DFX_MEM_FREE, _RET_IP_, page, order);/*lint !e571*/
@@ -9036,7 +9037,7 @@ int alloc_contig_range(unsigned long start, unsigned long end,
 
 	trace_android_vh_cma_drain_all_pages_bypass(migratetype,
 						&skip_drain_all_pages);
-	if (skip_drain_all_pages)
+	if (!skip_drain_all_pages)
 		drain_all_pages(cc.zone);
 
 	/*
