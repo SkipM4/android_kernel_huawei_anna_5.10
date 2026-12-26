@@ -22,7 +22,7 @@
 #include <linux/module.h>
 #include <linux/slab.h>
 #include <linux/uaccess.h>
-#include <linux/arm-smccc.h>
+#include "spmi_smc.h"
 #include <linux/spinlock.h>
 #include <linux/string.h>
 #include <linux/debugfs.h>
@@ -138,19 +138,6 @@ static struct spmi_dbgfs dbgfs_data = {
 	},
 };
 
-static int atfd_spmi_smc(u64 _function_id, u64 _arg0, u64 _arg1, u64 _arg2)
-{
-	struct arm_smccc_res res = {0};
-
-#ifndef CONFIG_LIBLINUX
-	arm_smccc_smc(_function_id, _arg0, _arg1, _arg2, 0, 0, 0, 0, &res);
-#else
-	arm_smccc_1_1_smc(_function_id, _arg0, _arg1, _arg2, 0, 0, 0, 0, &res);
-#endif
-
-	return (int)res.a0;
-}
-
 STATIC int spmi_dfs_open(struct spmi_ctrl_data *ctrl_data,
 	struct file *file)
 {
@@ -251,9 +238,7 @@ static int spmi_read_data(struct spmi_controller *ctrl,
 		len = min(cnt, MAX_BYTE_PER_TRANSACTION);
 		if (atf) {
 			len = 1;
-			ret = atfd_spmi_smc((u64)(SPMI_FN_MAIN_ID |
-					SPMI_READ),
-					(u64)sid, (u64)addr, (u64)NULL);
+			ret = atfd_spmi_smc(SPMI_READ, sid, addr, 0);
 			if (ret < 0) {
 				pr_err("SPMI read failed, err = %d\n", ret);
 				return ret;
@@ -300,9 +285,7 @@ static int spmi_write_data(struct spmi_controller *ctrl,
 
 		if (atf) {
 			len = 1;
-			ret = atfd_spmi_smc((u64)(SPMI_FN_MAIN_ID |
-					SPMI_WRITE),
-					(u64)sid, (u64)addr, (u64)*buf);
+			ret = atfd_spmi_smc(SPMI_WRITE, sid, addr, *buf);
 		} else {
 			ret = vendor_spmi_ext_register_writel(ctrl, sid, addr, buf, len);
 		}

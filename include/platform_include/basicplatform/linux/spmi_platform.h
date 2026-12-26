@@ -152,8 +152,7 @@ static inline void spmi_driver_unregister(struct spmi_driver *sdrv)
 }
 #endif
 
-/* Maximum slave identifier */
-#define SPMI_FN_MAIN_ID          0xc500eee0u
+/* BL31 SPMI operations */
 #define SPMI_READ                     0x00
 #define SPMI_WRITE                    0x01
 

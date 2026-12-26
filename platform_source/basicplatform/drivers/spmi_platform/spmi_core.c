@@ -26,7 +26,7 @@
 #include <linux/module.h>
 #include <linux/pm_runtime.h>
 #include <linux/uaccess.h>
-#include <linux/arm-smccc.h>
+#include "spmi_smc.h"
 #include <platform_include/basicplatform/linux/pr_log.h>
 #ifndef CONFIG_PRODUCT_ARMPC
 #define CREATE_TRACE_POINTS
@@ -325,20 +325,6 @@ void spmi_remove_device(struct spmi_device *spmi_dev)
 }
 EXPORT_SYMBOL_GPL(spmi_remove_device);
 
-static int atfd_spmi_smc(u64 _function_id, u64 _arg0,
-	u64 _arg1, u64 _arg2)
-{
-	struct arm_smccc_res res = {0};
-
-#ifndef CONFIG_LIBLINUX
-	arm_smccc_smc(_function_id, _arg0, _arg1, _arg2, 0, 0, 0, 0, &res);
-#else
-	arm_smccc_1_1_smc(_function_id, _arg0, _arg1, _arg2, 0, 0, 0, 0, &res);
-#endif
-
-	return (int)res.a0;
-}
-
 static int spmi_read_cmd(struct spmi_controller *ctrl,
 	u8 opcode, u8 sid, u16 addr, u8 bc, u8 *buf)
 {
@@ -353,9 +339,7 @@ static int spmi_read_cmd(struct spmi_controller *ctrl,
 	if (ctrl->always_sec) {
 		spin_lock_irqsave(&ctrl->sec_lock, flags);
 		for (i = 0; i < bc; i++) {
-			ret = atfd_spmi_smc((u64)(SPMI_FN_MAIN_ID |
-					SPMI_READ),
-					(u64)sid, (u64)addr, (u64)NULL);
+			ret = atfd_spmi_smc(SPMI_READ, sid, addr, 0);
 			if (ret < 0) {
 				spin_unlock_irqrestore(&ctrl->sec_lock, flags);
 				return ret;
@@ -387,9 +371,7 @@ static int spmi_write_cmd(struct spmi_controller *ctrl,
 	if (ctrl->always_sec) {
 		spin_lock_irqsave(&ctrl->sec_lock, flags);
 		for (i = 0; i < bc; i++) {
-			ret = atfd_spmi_smc((u64)(SPMI_FN_MAIN_ID |
-					SPMI_WRITE),
-					(u64)sid, (u64)addr, (u64)*buf);
+			ret = atfd_spmi_smc(SPMI_WRITE, sid, addr, *buf);
 			buf++;
 			addr++;
 		}

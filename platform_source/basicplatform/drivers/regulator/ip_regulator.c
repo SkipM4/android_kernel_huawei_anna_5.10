@@ -45,6 +45,7 @@
 #include <linux/interrupt.h>
 #include <soc_crgperiph_interface.h>
 #include <platform_include/basicplatform/linux/ip_core.h>
+#include <platform_include/see/bl31_smc.h>
 #include <linux/string.h>
 #ifdef CONFIG_PMIC_PLATFORM_DEBUG
 #include <linux/debugfs.h>
@@ -540,7 +541,6 @@ static int ip_regulator_clock_work(struct regulator_ip *sreg, int flag)
 }
 
 /* ************************* arm trust firmware ******************************* */
-#define IP_REGULATOR_REGISTER_FN_ID 0xc500fff0
 noinline int atfd_service_ip_regulator_smc(u64 _function_id, u64 _arg0,
 	u64 _arg1, u64 _arg2)
 {
@@ -590,7 +590,7 @@ static int ip_power_set(struct regulator_ip *sreg, u32 control_flag)
 		aod_ret = aod_set_and_get_poweron_state(sreg, control_flag);
 		if (aod_ret == 0) {
 			ret = atfd_service_ip_regulator_smc(
-				IP_REGULATOR_REGISTER_FN_ID, sreg->regulator_id,
+				IP_REGULATOR_FID_VALUE, sreg->regulator_id,
 				control_flag, 0);
 		} else if (aod_ret == 1) {
 			ret = 0;
@@ -600,7 +600,7 @@ static int ip_power_set(struct regulator_ip *sreg, u32 control_flag)
 		}
 		hwspin_unlock(regulator_hwlock_29);
 	} else {
-		ret = atfd_service_ip_regulator_smc(IP_REGULATOR_REGISTER_FN_ID,
+		ret = atfd_service_ip_regulator_smc(IP_REGULATOR_FID_VALUE,
 			sreg->regulator_id, control_flag, 0);
 	}
 	if (ret)
@@ -1363,12 +1363,12 @@ static void media2_bus_onoff(void)
 {
 	int ret;
 
-	ret = atfd_service_ip_regulator_smc(IP_REGULATOR_REGISTER_FN_ID,
+	ret = atfd_service_ip_regulator_smc(IP_REGULATOR_FID_VALUE,
 			MEDIA2_SUBSYS_ID, REGULATOR_ENABLE, 0);
 	if (ret)
 		pr_err("media2 ip power on fail\n");
 
-	ret = atfd_service_ip_regulator_smc(IP_REGULATOR_REGISTER_FN_ID,
+	ret = atfd_service_ip_regulator_smc(IP_REGULATOR_FID_VALUE,
 			MEDIA2_SUBSYS_ID, REGULATOR_DISABLE, 0);
 	if (ret)
 		pr_err("media2 ip power off fail\n");
