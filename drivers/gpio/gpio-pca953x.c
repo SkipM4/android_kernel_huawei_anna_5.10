@@ -10,6 +10,7 @@
 
 #include <linux/acpi.h>
 #include <linux/bitmap.h>
+#include <linux/delay.h>
 #include <linux/gpio/driver.h>
 #include <linux/gpio/consumer.h>
 #include <linux/i2c.h>
@@ -21,7 +22,6 @@
 #include <linux/regmap.h>
 #include <linux/regulator/consumer.h>
 #include <linux/slab.h>
-#include <linux/of_gpio.h> // for of_gpio_count and of_get_gpio
 
 #include <asm/unaligned.h>
 
@@ -193,6 +193,7 @@ struct pca953x_chip {
 	unsigned gpio_start;
 	struct mutex i2c_lock;
 	struct regmap *regmap;
+	struct gpio_desc *legacy_reset;
 
 #ifdef CONFIG_GPIO_PCA953X_IRQ
 	struct mutex irq_lock;
@@ -995,6 +996,13 @@ static int pca953x_probe(struct i2c_client *client,
 						     GPIOD_OUT_LOW);
 		if (IS_ERR(reset_gpio))
 			return PTR_ERR(reset_gpio);
+
+		/* Huawei TCA9539 nodes use an unnamed, active-low reset pin. */
+		if (!reset_gpio && of_device_is_compatible(dev->of_node, "ti,tca9539")) {
+			chip->legacy_reset = devm_gpiod_get_optional(dev, NULL, GPIOD_ASIS);
+			if (IS_ERR(chip->legacy_reset))
+				return PTR_ERR(chip->legacy_reset);
+		}
 	}
 
 	chip->client = client;
@@ -1172,42 +1180,58 @@ static int pca953x_regcache_sync(struct device *dev)
 
 static int pca953x_suspend(struct device *dev)
 {
-	printk("%s enter\n", __func__);
+	struct pca953x_chip *chip = dev_get_drvdata(dev);
+
+	mutex_lock(&chip->i2c_lock);
+	regcache_cache_only(chip->regmap, true);
+	mutex_unlock(&chip->i2c_lock);
+
+	if (atomic_read(&chip->wakeup_path))
+		device_set_wakeup_path(dev);
+	else
+		regulator_disable(chip->regulator);
+
 	return 0;
 }
 
 static int pca953x_resume(struct device *dev)
 {
+	struct pca953x_chip *chip = dev_get_drvdata(dev);
 	int ret;
-	int gpio_num;
-	int reset_gpio;
-	int gpio_idx = 0; // we current only use one gpio(rst pin) for ti,tca9539
-	struct device_node *of_node = dev->of_node;
 
-	gpio_num = of_gpio_count(of_node);
-	if (gpio_num != 1) {
-		dev_err(dev, "%s invalid gpio_num: %d, please check "
-		"io_expander_tca9539 in overy.dts\n", __func__, gpio_num);
-		return -1;
+	if (!atomic_read(&chip->wakeup_path)) {
+		ret = regulator_enable(chip->regulator);
+		if (ret) {
+			dev_err(dev, "Failed to enable regulator: %d\n", ret);
+			return 0;
+		}
 	}
-	reset_gpio = of_get_gpio(of_node, gpio_idx);
-	printk("%s gpio_num: %d, reset_gpio: %d\n", __func__, gpio_num, reset_gpio);
-	ret = gpio_request(reset_gpio, "reset-pca953x");
+
+	if (chip->legacy_reset) {
+		ret = gpiod_direction_output_raw(chip->legacy_reset, 0);
+		if (ret)
+			return ret;
+		usleep_range(10000, 11000);
+		gpiod_set_raw_value_cansleep(chip->legacy_reset, 1);
+	}
+
+	mutex_lock(&chip->i2c_lock);
+	regcache_cache_only(chip->regmap, false);
+	regcache_mark_dirty(chip->regmap);
+	ret = pca953x_regcache_sync(dev);
 	if (ret) {
-		dev_err(dev, "%s request reset pin: %d failed\n", __func__, reset_gpio);
+		mutex_unlock(&chip->i2c_lock);
 		return ret;
 	}
-	ret = gpio_direction_output(reset_gpio, 0);
+
+	ret = regcache_sync(chip->regmap);
+	mutex_unlock(&chip->i2c_lock);
 	if (ret) {
-		dev_err(dev, "%s output low level failed\n", __func__);
+		dev_err(dev, "Failed to restore register map: %d\n", ret);
 		return ret;
 	}
-	mdelay(10);
-	ret = gpio_direction_output(reset_gpio, 1);
-	if (ret)
-	dev_err(dev, "%s output high level failed\n", __func__);
 
-	return ret;
+	return 0;
 }
 #endif
 
