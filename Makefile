@@ -8,7 +8,7 @@ export OBB_PRODUCT_NAME := kirin990_cs2
 export TARGET_BOARD_PLATFORM := kirin990
 VERSION = 5
 PATCHLEVEL = 10
-SUBLEVEL = 98
+SUBLEVEL = 103
 EXTRAVERSION =
 NAME = Dare mighty things
 

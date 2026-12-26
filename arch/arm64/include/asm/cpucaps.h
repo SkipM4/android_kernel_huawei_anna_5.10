@@ -69,9 +69,10 @@
 #define ARM64_WORKAROUND_1508412		58
 #define ARM64_HAS_LDAPR				59
 #define ARM64_KVM_PROTECTED_MODE		60
-#define ARM64_HAS_HHEE				61
+#define ARM64_WORKAROUND_TSB_FLUSH_FAILURE	61
 
-/* kabi: reserve 62 - 76 for future cpu capabilities */
+/* Use the last reserved bit for HHEE, leaving low bits for ACK. */
+#define ARM64_HAS_HHEE				75
 #define ARM64_NCAPS				76
 
 #endif /* __ASM_CPUCAPS_H */
