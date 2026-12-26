@@ -47,6 +47,16 @@ struct hwsensor_t {
 	cam_data_table_t *cfg;
 };
 
+/* HarmonyOS 4.2 inserts a clock value before sensor_spec, not at the end. */
+struct hwsensor_info_v2 {
+	u8 prefix[offsetof(hwsensor_info_t, sensor_spec)];
+	u32 igs_cam_clk;
+	u8 tail[sizeof(hwsensor_info_t) - offsetof(hwsensor_info_t, sensor_spec)];
+};
+
+#define HWSENSOR_IOCTL_GET_INFO_V2 \
+	_IOR('S', BASE_VIDIOC_PRIVATE + 1, struct hwsensor_info_v2)
+
 #define SENSOR_POWER_DOWN 0
 #define SENSOR_POWER_ON 1
 #define GPIO_LOW_STATE 0
@@ -219,6 +229,22 @@ static long hwsensor_subdev_get_info(struct hwsensor_t *s, hwsensor_info_t *info
 	return 0;
 }
 
+static long hwsensor_get_info(struct hwsensor_t *s, unsigned int cmd, void *arg)
+{
+	struct hwsensor_info_v2 *info = arg;
+	long ret;
+
+	ret = hwsensor_subdev_get_info(s, arg);
+	if (ret || cmd == HWSENSOR_IOCTL_GET_INFO)
+		return ret;
+
+	memmove(info->tail, (u8 *)arg + sizeof(info->prefix), sizeof(info->tail));
+	info->igs_cam_clk = 0;
+	of_property_read_u32(s->pdev->dev.of_node, "vendor,igs_cam_clk",
+			     &info->igs_cam_clk);
+	return 0;
+}
+
 static int tof_igs_position_switch(sensor_t *hisensor)
 {
 	int status = -1;
@@ -314,14 +340,16 @@ long tof_igs_sensor_ioctl(struct file *file,
 	si = g_s->intf;
 
 	switch (cmd) {
-	case HWSENSOR_IOCTL_GET_INFO: {
-		hwsensor_info_t hw_info = {0};
-		ret = hwsensor_subdev_get_info(g_s, &hw_info);
+	case HWSENSOR_IOCTL_GET_INFO:
+	case HWSENSOR_IOCTL_GET_INFO_V2: {
+		struct hwsensor_info_v2 hw_info;
+
+		ret = hwsensor_get_info(g_s, cmd, &hw_info);
 		if (ret != 0) {
 			cam_err("%s bus_type copy error", __func__);
 			return -EINVAL;
 		}
-		if (copy_to_user((char *)((uintptr_t)args), &hw_info, sizeof(hwsensor_info_t))) {
+		if (copy_to_user((void __user *)args, &hw_info, _IOC_SIZE(cmd))) {
 			cam_err("%s failed to copy to user", __func__);
 			return -EINVAL;
 		}
@@ -361,7 +389,8 @@ static long hwsensor_subdev_ioctl(struct v4l2_subdev *sd,
 
 	switch (cmd) {
 	case HWSENSOR_IOCTL_GET_INFO:
-		rc = hwsensor_subdev_get_info(s, arg);
+	case HWSENSOR_IOCTL_GET_INFO_V2:
+		rc = hwsensor_get_info(s, cmd, arg);
 		break;
 	case HWSENSOR_IOCTL_SENSOR_CFG:
 		if (s->intf->vtbl->config)
@@ -433,8 +462,9 @@ static long hwsensor_subdev_compat_ioctl32(
 	long rc = -EFAULT;
 	switch (cmd) {
 	case HWSENSOR_IOCTL_GET_INFO:
+	case HWSENSOR_IOCTL_GET_INFO_V2:
 	{
-		hwsensor_info_t data;
+		struct hwsensor_info_v2 data;
 		if (_IOC_SIZE(cmd) > sizeof(data)) {
 			cam_err("%s: cmd size too large!\n", __func__);
 			return -EINVAL;
