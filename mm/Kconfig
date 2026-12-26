@@ -1116,4 +1116,7 @@ config SLABINFO
 
 source "mm/damon/Kconfig"
 
+config KMAP_LOCAL
+	bool
+
 endmenu
