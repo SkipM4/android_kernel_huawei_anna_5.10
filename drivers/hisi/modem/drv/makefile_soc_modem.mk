@@ -680,7 +680,7 @@ endif
 
 obj-y               += reset/
 obj-y               += sec_call/
-obj-y               += rfile/
+obj-y               += rfile/ rfile_legacy/
 ifeq ($(strip $(CFG_FEATURE_TDS_WCDMA_DYNAMIC_LOAD)),FEATURE_ON)
 obj-y               += load_ps/
 endif
