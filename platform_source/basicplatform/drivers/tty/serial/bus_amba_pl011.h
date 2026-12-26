@@ -116,8 +116,9 @@ static struct vendor_data vendor_arm = {
 	.get_fifosize = get_fifosize_arm,
 };
 
-struct pl011_sgbuf {
-	struct scatterlist sg;
+struct pl011_dmabuf {
+	dma_addr_t dma;
+	size_t len;
 	char *buf;
 };
 
@@ -125,8 +126,8 @@ struct pl011_dmarx_data {
 	struct dma_chan *chan;
 	struct completion complete;
 	bool use_buf_b;
-	struct pl011_sgbuf sgbuf_a;
-	struct pl011_sgbuf sgbuf_b;
+	struct pl011_dmabuf dbuf_a;
+	struct pl011_dmabuf dbuf_b;
 	dma_cookie_t cookie;
 	bool running;
 	struct timer_list timer;
@@ -139,7 +140,8 @@ struct pl011_dmarx_data {
 
 struct pl011_dmatx_data {
 	struct dma_chan *chan;
-	struct scatterlist sg;
+	dma_addr_t dma;
+	size_t len;
 	char *buf;
 	bool queued;
 };
