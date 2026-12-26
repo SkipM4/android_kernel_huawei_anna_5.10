@@ -226,7 +226,7 @@ int hashtab_duplicate(struct hashtab *new, struct hashtab *orig,
 			pfree(cur);
 		}
 	}
-	pfree(new);
+	pfree(new->htable);
 #else
 	for (i = 0; i < new->size; i++) {
 		for (cur = new->htable[i]; cur; cur = tmp) {
@@ -235,8 +235,9 @@ int hashtab_duplicate(struct hashtab *new, struct hashtab *orig,
 			kmem_cache_free(hashtab_node_cachep, cur);
 		}
 	}
-	kmem_cache_free(hashtab_node_cachep, new);
+	kfree(new->htable);
 #endif
+	memset(new, 0, sizeof(*new));
 	return -ENOMEM;
 }
 

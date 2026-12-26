@@ -1546,12 +1546,16 @@ static int mmc_select_hs400es(struct mmc_card *card)
 		goto out_err;
 	}
 
+	/*
+	 * Bump to HS timing and frequency. Some cards don't handle
+	 * SEND_STATUS reliably at the initial frequency.
+	 */
 	mmc_set_timing(host, MMC_TIMING_MMC_HS);
+	mmc_set_bus_speed(card);
+
 	err = mmc_switch_status(card, true);
 	if (err)
 		goto out_err;
-
-	mmc_set_clock(host, card->ext_csd.hs_max_dtr);
 
 	/* Switch card to DDR with strobe bit */
 	val = EXT_CSD_DDR_BUS_WIDTH_8 | EXT_CSD_BUS_WIDTH_STROBE;
@@ -1610,11 +1614,10 @@ out_err:
 static int mmc_select_hs200(struct mmc_card *card)
 {
 	struct mmc_host *host = card->host;
-	unsigned int old_timing;
 	int err = -EINVAL;
 	u8 val;
 #ifndef CONFIG_ZODIAC_MMC
-	unsigned int old_signal_voltage;
+	unsigned int old_timing, old_signal_voltage, old_clock;
 
 	old_signal_voltage = host->ios.signal_voltage;
 	if (card->mmc_avail_type & EXT_CSD_CARD_TYPE_HS200_1_2V)
@@ -1644,10 +1647,10 @@ static int mmc_select_hs200(struct mmc_card *card)
 				   false, true);
 		if (err)
 			goto err;
-		old_timing = host->ios.timing;
-		mmc_set_timing(host, MMC_TIMING_MMC_HS200);
 
-		/*need to change voltage after set timing on zodiac plat*/
+#ifdef CONFIG_ZODIAC_MMC
+		/* Zodiac switches voltage after setting the timing. */
+		mmc_set_timing(host, MMC_TIMING_MMC_HS200);
 		if (card->mmc_avail_type & EXT_CSD_CARD_TYPE_HS200_1_2V)
 			err = mmc_set_signal_voltage(host,
 						     MMC_SIGNAL_VOLTAGE_120);
@@ -1657,20 +1660,32 @@ static int mmc_select_hs200(struct mmc_card *card)
 		/* If fails try again during next card power cycle */
 		if (err)
 			goto err;
+#else
+		/*
+		 * Bump to HS timing and frequency. Some cards don't handle
+		 * SEND_STATUS reliably at the initial frequency.
+		 * NB: We can't move to full (HS200) speeds until after we've
+		 * successfully switched over.
+		 */
+		old_timing = host->ios.timing;
+		old_clock = host->ios.clock;
+		mmc_set_timing(host, MMC_TIMING_MMC_HS200);
+		mmc_set_clock(card->host, card->ext_csd.hs_max_dtr);
 
 		/*
 		 * For HS200, CRC errors are not a reliable way to know the
 		 * switch failed. If there really is a problem, we would expect
 		 * tuning will fail and the result ends up the same.
 		 */
-#ifndef CONFIG_ZODIAC_MMC
 		err = mmc_switch_status(card, false);
 		/*
 		 * mmc_select_timing() assumes timing has not changed if
 		 * it is a switch error.
 		 */
-		if (err == -EBADMSG)
+		if (err == -EBADMSG) {
+			mmc_set_clock(host, old_clock);
 			mmc_set_timing(host, old_timing);
+		}
 #endif
 	}
 err:
