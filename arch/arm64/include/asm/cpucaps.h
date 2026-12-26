@@ -72,6 +72,7 @@
 #define ARM64_WORKAROUND_TSB_FLUSH_FAILURE	61
 #define ARM64_SPECTRE_BHB			62
 #define ARM64_WORKAROUND_2457168		63
+#define ARM64_WORKAROUND_1742098		64
 
 /* Use the last reserved bit for HHEE, leaving low bits for ACK. */
 #define ARM64_HAS_HHEE				75
