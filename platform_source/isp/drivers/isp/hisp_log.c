@@ -455,7 +455,8 @@ static int hisplog_release(struct inode *inode, struct file *filp)
 	return 0;
 }
 
-struct level_switch_s loglevel[] = {
+#ifdef DEBUG_HISP
+static const struct level_switch_s loglevel[] = {
 	{ISPCPU_LOG_USE_APCTRL, "yes", "no", "LOG Controlled by AP"},
 	{ISPCPU_LOG_TIMESTAMP_FPGAMOD, "yes", "no", "LOG Timestamp syscounter"},
 	{ISPCPU_LOG_FORCE_UART, "enable", "disable", "uart"},
@@ -489,6 +490,7 @@ struct level_switch_s loglevel[] = {
 	{ISPCPU_LOG_LEVEL_WARN, "enable", "disable", "warn"},
 	{ISPCPU_LOG_LEVEL_ERR, "enable", "disable", "err"},
 };
+#endif
 
 void hisploglevel_update(void)
 {
@@ -509,6 +511,7 @@ void hisploglevel_update(void)
 	hisp_unlock_sharedbuf();
 }
 
+#ifdef DEBUG_HISP
 static ssize_t hisplogctrl_show(struct device *pdev,
 		struct device_attribute *attr, char *buf)
 {
@@ -633,6 +636,8 @@ static ssize_t hisplogctrl_store(struct device *pdev,
 static DEVICE_ATTR(isplogctrl, 0440, hisplogctrl_show,
 		hisplogctrl_store);
 /*lint +e846 +e514 +e778 +e866 +e84*/
+#endif
+
 static const struct file_operations hisplog_ops = {
 	.open           = hisplog_open,
 	.release        = hisplog_release,
@@ -643,14 +648,14 @@ static const struct file_operations hisplog_ops = {
 };
 
 static struct miscdevice hisplog_miscdev = {
-	.minor  = 255,
+	.minor  = MISC_DYNAMIC_MINOR,
 	.name   = "isp_log",
 	.fops   = &hisplog_ops,
+	.mode   = 0440,
 };
 
 static int __init hisplog_init(void)
 {
-#ifdef DEBUG_HISP
 	struct hisplog_device_s *dev = &hisplog_dev;
 	int ret = 0;
 
@@ -665,10 +670,12 @@ static int __init hisplog_init(void)
 		return ret;
 	}
 
+#ifdef DEBUG_HISP
 	ret = device_create_file(hisplog_miscdev.this_device,
 				 &dev_attr_isplogctrl);
 	if (ret != 0)
-		pr_err("[%s] Faield : device_create_file.%d\n", __func__, ret);
+		pr_err("[%s] Failed : device_create_file.%d\n", __func__, ret);
+#endif
 
 	dev->local_loglevel = ISPCPU_DEFAULT_LOG_LEVEL;
 	atomic_set(&dev->open_cnt, 0);
@@ -679,20 +686,17 @@ static int __init hisplog_init(void)
 	dev->ispdev = hisplog_miscdev.this_device;
 	dev->initialized = 1;
 	pr_info("[%s] -\n", __func__);
-#endif
 	return 0;
 }
 
 static void __exit hisplog_exit(void)
 {
-#ifdef DEBUG_HISP
 	struct hisplog_device_s *dev = &hisplog_dev;
 
 	pr_info("[%s] +\n", __func__);
-	misc_deregister((struct miscdevice *)&hisplog_miscdev);
+	misc_deregister(&hisplog_miscdev);
 	dev->initialized = 0;
 	pr_info("[%s] -\n", __func__);
-#endif
 }
 
 module_init(hisplog_init);
