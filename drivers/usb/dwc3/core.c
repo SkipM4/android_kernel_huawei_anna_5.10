@@ -282,22 +282,26 @@ static void __dwc3_set_mode(struct dwc3 *dwc)
 	unsigned long flags;
 	int ret;
 	u32 reg;
+	u32 desired_dr_role;
 
 	mutex_lock(&dwc->mutex);
+	spin_lock_irqsave(&dwc->lock, flags);
+	desired_dr_role = dwc->desired_dr_role;
+	spin_unlock_irqrestore(&dwc->lock, flags);
 
 	pm_runtime_get_sync(dwc->dev);
 
 	dev_err(dwc->dev, "__dwc3_set_mode dwc->desired_dr_role = %d,dwc->current_dr_role = %d, dwc->dr_mode= %d.\n",
-		dwc->desired_dr_role, dwc->current_dr_role, dwc->dr_mode);
+		desired_dr_role, dwc->current_dr_role, dwc->dr_mode);
 
 	if (dwc->current_dr_role == DWC3_GCTL_PRTCAP_OTG)
 		dwc3_otg_update(dwc, 0);
 
 
-	if (dwc->desired_dr_role == dwc->current_dr_role)
+	if (desired_dr_role == dwc->current_dr_role)
 		goto out;
 
-	if (dwc->desired_dr_role == DWC3_GCTL_PRTCAP_OTG && dwc->edev)
+	if (desired_dr_role == DWC3_GCTL_PRTCAP_OTG && dwc->edev)
 		goto out;
 
 	switch (dwc->current_dr_role) {
@@ -327,7 +331,7 @@ static void __dwc3_set_mode(struct dwc3 *dwc)
 	 */
 	if (dwc->current_dr_role && ((DWC3_IP_IS(DWC3) ||
 			DWC3_VER_IS_PRIOR(DWC31, 190A)) &&
-			dwc->desired_dr_role != DWC3_GCTL_PRTCAP_OTG)) {
+			desired_dr_role != DWC3_GCTL_PRTCAP_OTG)) {
 		reg = dwc3_readl(dwc->regs, DWC3_GCTL);
 		reg |= DWC3_GCTL_CORESOFTRESET;
 		dwc3_writel(dwc->regs, DWC3_GCTL, reg);
@@ -347,9 +351,9 @@ static void __dwc3_set_mode(struct dwc3 *dwc)
 
 	spin_lock_irqsave(&dwc->lock, flags);
 
-	dwc->current_dr_role = dwc->desired_dr_role;
+	dwc->current_dr_role = desired_dr_role;
 
-	if (!dwc->desired_dr_role) {
+	if (!desired_dr_role) {
 		spin_unlock_irqrestore(&dwc->lock, flags);
 		goto out;
 	}
@@ -360,7 +364,7 @@ static void __dwc3_set_mode(struct dwc3 *dwc)
 		goto out;
 	}
 
-	switch (dwc->desired_dr_role) {
+	switch (desired_dr_role) {
 	case DWC3_GCTL_PRTCAP_HOST:
 		if (dwc->gctl_reset_quirk)
 			dwc3_otg_force_reset_core(dwc);
@@ -496,6 +500,7 @@ int dwc3_core_soft_reset(struct dwc3 *dwc)
 			udelay(1);
 	} while (--retries);
 
+	dev_warn(dwc->dev, "DWC3 controller soft reset failed.\n");
 	return -ETIMEDOUT;
 
 done:
@@ -767,22 +772,6 @@ static void dwc3_cache_hwparams(struct dwc3 *dwc)
 		parms->hwparams9 = dwc3_readl(dwc->regs, DWC3_GHWPARAMS9);
 }
 
-static int dwc3_core_ulpi_init(struct dwc3 *dwc)
-{
-	int intf;
-	int ret = 0;
-
-	intf = DWC3_GHWPARAMS3_HSPHY_IFC(dwc->hwparams.hwparams3);
-
-	if (intf == DWC3_GHWPARAMS3_HSPHY_IFC_ULPI ||
-	    (intf == DWC3_GHWPARAMS3_HSPHY_IFC_UTMI_ULPI &&
-	     dwc->hsphy_interface &&
-	     !strncmp(dwc->hsphy_interface, "ulpi", 4)))
-		ret = dwc3_ulpi_init(dwc);
-
-	return ret;
-}
-
 /**
  * dwc3_phy_setup - Configure USB PHY Interface of DWC3 Core
  * @dwc: Pointer to our controller context structure
@@ -875,10 +864,17 @@ static int dwc3_phy_setup(struct dwc3 *dwc)
 		}
 		fallthrough;
 	case DWC3_GHWPARAMS3_HSPHY_IFC_ULPI:
-		ret = dwc3_ulpi_init(dwc);
-		if (ret)
-			return ret;
-		/* FALLTHROUGH */
+		if (!dwc->ulpi_ready) {
+			ret = dwc3_ulpi_init(dwc);
+			if (ret == -ETIMEDOUT) {
+				dwc3_core_soft_reset(dwc);
+				return -EPROBE_DEFER;
+			}
+			if (ret)
+				return ret;
+			dwc->ulpi_ready = true;
+		}
+		break;
 	default:
 		break;
 	}
@@ -1079,7 +1075,6 @@ static void dwc3_core_setup_global_control(struct dwc3 *dwc)
 }
 
 static int dwc3_core_get_phy(struct dwc3 *dwc);
-static int dwc3_core_ulpi_init(struct dwc3 *dwc);
 
 /* set global incr burst type configuration registers */
 static void dwc3_set_incr_burst_type(struct dwc3 *dwc)

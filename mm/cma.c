@@ -55,6 +55,7 @@
 
 struct cma cma_areas[MAX_CMA_AREAS];
 unsigned cma_area_count;
+static DEFINE_MUTEX(cma_mutex);
 
 #ifdef CONFIG_ZONE_MEDIA
 #define MAX_RSVD_CMA	(2)
@@ -632,7 +633,9 @@ struct page *cma_alloc(struct cma *cma, size_t count, unsigned int align,
 #ifdef CONFIG_MM_CMA_DEBUG
 		cma_init_record_alloc_time(&time_start);
 #endif
+		mutex_lock(&cma_mutex);
 		ret = alloc_contig_range(pfn, pfn + count, MIGRATE_CMA, gfp_mask, &info);
+		mutex_unlock(&cma_mutex);
 		cma_info.nr_migrated += info.nr_migrated;
 		cma_info.nr_reclaimed += info.nr_reclaimed;
 		cma_info.nr_mapped += info.nr_mapped;

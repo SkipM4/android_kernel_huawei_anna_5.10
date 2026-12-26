@@ -3022,8 +3022,6 @@ inline void ufshcd_send_command(struct ufs_hba *hba, unsigned int task_tag)
 		if (lrbp->cmd->request)
 			lrbp->req_tag = lrbp->cmd->request->tag;
 	}
-
-	ufshcd_vops_setup_xfer_req(hba, task_tag, (lrbp->cmd ? true : false));
 	trace_android_vh_ufs_send_command(hba, lrbp);
 #ifndef CONFIG_SCSI_HUFS
 	ufshcd_add_command_trace(hba, task_tag, "send");
@@ -3034,6 +3032,8 @@ inline void ufshcd_send_command(struct ufs_hba *hba, unsigned int task_tag)
 	ufshcd_clk_scaling_start_busy(hba);
 	if (unlikely(ufshcd_should_inform_monitor(hba, lrbp)))
 		ufshcd_start_monitor(hba, lrbp);
+	if (hba->vops && hba->vops->setup_xfer_req)
+		hba->vops->setup_xfer_req(hba, task_tag, !!lrbp->cmd);
 	if (ufshcd_has_utrlcnr(hba)) {
 		set_bit(task_tag, &hba->outstanding_reqs);
 #ifdef CONFIG_HUFS_HC_CORE_UTR
@@ -4407,7 +4407,6 @@ int ufshcd_exec_dev_cmd(struct ufs_hba *hba,
 		spin_lock_irqsave(hba->host->host_lock, flags);
 	}
 
-	ufshcd_vops_setup_xfer_req(hba, tag, (lrbp->cmd ? true : false));
 	ufshcd_send_command(hba, tag);
 	spin_unlock_irqrestore(hba->host->host_lock, flags);
 
