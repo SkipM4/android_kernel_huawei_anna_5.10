@@ -74,6 +74,7 @@ static bool ufshpb_is_legacy(struct ufs_hba *hba) { return false; }
 
 #define HPB_SUPPORT_VERSION			0x200
 #define HPB_SUPPORT_LEGACY_VERSION		0x100
+#define HPB_MAJOR_VERSION_MASK			0xFF00
 
 enum UFSHPB_MODE {
 	HPB_HOST_CONTROL,

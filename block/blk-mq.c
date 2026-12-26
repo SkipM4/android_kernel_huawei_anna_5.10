@@ -379,6 +379,7 @@ struct request *__blk_mq_alloc_request(struct blk_mq_alloc_data *data)
 	struct elevator_queue *e = q->elevator;
 	u64 alloc_time_ns = 0;
 	unsigned int tag;
+	bool skip = false;
 
 	/* alloc_time includes depth and tag waits */
 	if (blk_queue_rq_alloc_time(q))
@@ -410,14 +411,17 @@ retry:
 	 * case just retry the hctx assignment and tag allocation as CPU hotplug
 	 * should have migrated us to an online CPU by now.
 	 */
+	trace_android_rvh_internal_blk_mq_alloc_request(&skip, &tag, data);
+	if (!skip) {
 #ifdef CONFIG_MAS_BLK
-	mas_blk_set_data_flag(q, data, NULL, data->cmd_flags);
+		mas_blk_set_data_flag(q, data, NULL, data->cmd_flags);
 
-	if (data->q->mas_queue_ops && data->q->mas_queue_ops->mq_tag_get_fn)
-		tag = data->q->mas_queue_ops->mq_tag_get_fn(data);
-	else
+		if (data->q->mas_queue_ops && data->q->mas_queue_ops->mq_tag_get_fn)
+			tag = data->q->mas_queue_ops->mq_tag_get_fn(data);
+		else
 #endif
-		tag = blk_mq_get_tag(data);
+			tag = blk_mq_get_tag(data);
+	}
 	if (tag == BLK_MQ_NO_TAG) {
 		if (data->flags & BLK_MQ_REQ_NOWAIT)
 			return NULL;
@@ -544,11 +548,14 @@ static void __blk_mq_free_request(struct request *rq)
 	struct blk_mq_ctx *ctx = rq->mq_ctx;
 	struct blk_mq_hw_ctx *hctx = rq->mq_hctx;
 	const int sched_tag = rq->internal_tag;
+	bool skip = false;
 
 	blk_crypto_free_request(rq);
 	blk_pm_mark_last_busy(rq);
 	rq->mq_hctx = NULL;
-	if (rq->tag != BLK_MQ_NO_TAG) {
+
+	trace_android_vh_internal_blk_mq_free_request(&skip, rq, hctx);
+	if (!skip && rq->tag != BLK_MQ_NO_TAG) {
 #ifdef CONFIG_MAS_BLK
 		if (q->mas_queue_ops && q->mas_queue_ops->mq_req_deinit_fn)
 			q->mas_queue_ops->mq_req_deinit_fn(rq);
@@ -790,12 +797,18 @@ EXPORT_SYMBOL_GPL(blk_mq_complete_request_remote);
  **/
 void blk_mq_complete_request(struct request *rq)
 {
+	bool skip = false;
+
+	trace_android_vh_blk_mq_complete_request(&skip, rq);
+	if (skip)
+		return;
+
 #ifdef CONFIG_MAS_BLK
 	if (rq->q->mas_queue_ops && rq->q->mas_queue_ops->mq_req_complete_fn)
 		rq->q->mas_queue_ops->mq_req_complete_fn(rq, rq->q, true);
 	else
 #endif
-		if(!blk_mq_complete_request_remote(rq))
+		if (!blk_mq_complete_request_remote(rq))
 			rq->q->mq_ops->complete(rq);
 }
 EXPORT_SYMBOL(blk_mq_complete_request);
@@ -927,6 +940,12 @@ void blk_mq_add_to_requeue_list(struct request *rq, bool at_head,
 {
 	struct request_queue *q = rq->q;
 	unsigned long flags;
+	bool skip = false;
+
+	trace_android_vh_blk_mq_add_to_requeue_list(&skip, rq,
+						     kick_requeue_list);
+	if (skip)
+		return;
 
 #ifdef CONFIG_MAS_BLK
 	if (q->mas_queue_ops && q->mas_queue_ops->mq_req_requeue_fn) {
@@ -1317,6 +1336,22 @@ static bool blk_mq_mark_tag_wait(struct blk_mq_hw_ctx *hctx,
 	atomic_inc(&sbq->ws_active);
 	wait->flags &= ~WQ_FLAG_EXCLUSIVE;
 	__add_wait_queue(wq, wait);
+
+	/*
+	 * Add one explicit barrier since blk_mq_get_driver_tag() may
+	 * not imply barrier in case of failure.
+	 *
+	 * Order adding us to wait queue and allocating driver tag.
+	 *
+	 * The pair is the one implied in sbitmap_queue_wake_up() which
+	 * orders clearing sbitmap tag bits and waitqueue_active() in
+	 * __sbitmap_queue_wake_up(), since waitqueue_active() is lockless
+	 *
+	 * Otherwise, re-order of adding wait queue and getting driver tag
+	 * may cause __sbitmap_queue_wake_up() to wake up nothing because
+	 * the waitqueue_active() may not observe us in wait queue.
+	 */
+	smp_mb();
 
 	/*
 	 * It's possible that a tag was freed in the window between the
@@ -1720,7 +1755,13 @@ select_cpu:
 static void __blk_mq_delay_run_hw_queue(struct blk_mq_hw_ctx *hctx, bool async,
 					unsigned long msecs)
 {
+	bool skip = false;
+
 	if (unlikely(blk_mq_hctx_stopped(hctx)))
+		return;
+
+	trace_android_rvh_blk_mq_delay_run_hw_queue(&skip, hctx, async);
+	if (skip)
 		return;
 
 	if (!async && !(hctx->flags & BLK_MQ_F_BLOCKING)) {
@@ -1797,6 +1838,7 @@ void blk_mq_run_hw_queue(struct blk_mq_hw_ctx *hctx, bool async)
 		need_run = 1;
 #endif
 
+	trace_android_vh_blk_mq_run_hw_queue(&need_run, hctx);
 	if (need_run)
 		__blk_mq_delay_run_hw_queue(hctx, async, 0);
 }
@@ -2023,8 +2065,14 @@ void __blk_mq_insert_request(struct blk_mq_hw_ctx *hctx, struct request *rq,
 			     bool at_head)
 {
 	struct blk_mq_ctx *ctx = rq->mq_ctx;
+	bool skip = false;
 
 	lockdep_assert_held(&ctx->lock);
+
+	trace_android_vh_blk_mq_insert_request(&skip, hctx, rq);
+	if (skip)
+		return;
+
 #ifdef CONFIG_MAS_BLK
 	if (hctx->queue->mas_queue_ops &&
 			hctx->queue->mas_queue_ops->mq_req_insert_fn) {
@@ -2588,20 +2636,24 @@ struct blk_mq_tags *blk_mq_alloc_rq_map(struct blk_mq_tag_set *set,
 {
 	struct blk_mq_tags *tags;
 	int node;
+	bool skip = false;
 
 	node = blk_mq_hw_queue_to_node(&set->map[HCTX_TYPE_DEFAULT], hctx_idx);
 	if (node == NUMA_NO_NODE)
 		node = set->numa_node;
 
+	trace_android_rvh_blk_mq_alloc_rq_map(&skip, &tags, set, node, flags);
+	if (!skip) {
 #ifdef CONFIG_MAS_BLK
-	if (set->mas_tagset_ops && set->mas_tagset_ops->tagset_init_tags_fn)
-		tags = set->mas_tagset_ops->tagset_init_tags_fn(
-				set->queue_depth, set->reserved_tags,
-				set->high_prio_tags, node,
-				BLK_MQ_FLAG_TO_ALLOC_POLICY(flags));
-	else
+		if (set->mas_tagset_ops && set->mas_tagset_ops->tagset_init_tags_fn)
+			tags = set->mas_tagset_ops->tagset_init_tags_fn(
+					set->queue_depth, set->reserved_tags,
+					set->high_prio_tags, node,
+					BLK_MQ_FLAG_TO_ALLOC_POLICY(flags));
+		else
 #endif
-		tags = blk_mq_init_tags(nr_tags, reserved_tags, node, flags);
+			tags = blk_mq_init_tags(nr_tags, reserved_tags, node, flags);
+	}
 	if (!tags)
 		return NULL;
 
@@ -3563,6 +3615,8 @@ struct request_queue *blk_mq_init_allocated_queue(struct blk_mq_tag_set *set,
 	mas_blk_mq_init_allocated_queue(q);
 #endif
 
+	trace_android_rvh_blk_mq_init_allocated_queue(q);
+
 	if (elevator_init)
 		elevator_init_mq(q);
 
@@ -3589,6 +3643,7 @@ void blk_mq_exit_queue(struct request_queue *q)
 #ifdef CONFIG_MAS_BLK
 	mas_blk_mq_free_queue(q);
 #endif
+	trace_android_vh_blk_mq_exit_queue(q);
 	/* Checks hctx->flags & BLK_MQ_F_TAG_QUEUE_SHARED. */
 	blk_mq_exit_hw_queues(q, set, set->nr_hw_queues);
 	/* May clear BLK_MQ_F_TAG_QUEUE_SHARED in hctx->flags. */
@@ -3786,6 +3841,8 @@ int blk_mq_alloc_tag_set(struct blk_mq_tag_set *set)
 #ifdef CONFIG_MAS_BLK
 	mas_blk_mq_allocated_tagset_init(set);
 #endif
+
+	trace_android_vh_blk_mq_alloc_tag_set(set);
 
 	ret = blk_mq_alloc_map_and_requests(set);
 	if (ret)
