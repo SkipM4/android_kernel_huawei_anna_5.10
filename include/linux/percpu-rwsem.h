@@ -24,6 +24,7 @@ struct percpu_rw_semaphore_atomic {
 	struct percpu_rw_semaphore rw_sem;
 	struct list_head destroy_list_entry;
 };
+
 #ifdef CONFIG_DEBUG_LOCK_ALLOC
 #define __PERCPU_RWSEM_DEP_MAP_INIT(lockname)	.dep_map = { .name = #lockname },
 #else
