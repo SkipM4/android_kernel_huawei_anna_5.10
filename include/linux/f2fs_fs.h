@@ -222,6 +222,13 @@ struct f2fs_extent {
 	__le32 len;		/* length of the extent */
 } __packed;
 
+/* Extent cache types shared by F2FS and its tracepoint consumers. */
+enum extent_type {
+	EX_READ,
+	EX_BLOCK_AGE,
+	NR_EXTENT_CACHES,
+};
+
 #define F2FS_NAME_LEN		255
 /* 200 bytes for inline xattrs by default */
 #define DEFAULT_INLINE_XATTR_ADDRS	50

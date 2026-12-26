@@ -1628,6 +1628,7 @@ TRACE_EVENT_CONDITION(f2fs_lookup_read_extent_tree_end,
 		__entry->blk)
 );
 
+#if IS_ENABLED(CONFIG_F2FS_FS)
 TRACE_EVENT_CONDITION(f2fs_lookup_age_extent_tree_end,
 
 	TP_PROTO(struct inode *inode, unsigned int pgofs,
@@ -1666,6 +1667,7 @@ TRACE_EVENT_CONDITION(f2fs_lookup_age_extent_tree_end,
 		__entry->age,
 		__entry->blocks)
 );
+#endif
 
 TRACE_EVENT(f2fs_update_read_extent_tree_range,
 
@@ -1702,6 +1704,7 @@ TRACE_EVENT(f2fs_update_read_extent_tree_range,
 		__entry->c_len)
 );
 
+#if IS_ENABLED(CONFIG_F2FS_FS)
 TRACE_EVENT(f2fs_update_age_extent_tree_range,
 
 	TP_PROTO(struct inode *inode, unsigned int pgofs, unsigned int len,
@@ -1736,6 +1739,7 @@ TRACE_EVENT(f2fs_update_age_extent_tree_range,
 		__entry->age,
 		__entry->blocks)
 );
+#endif
 
 TRACE_EVENT(f2fs_shrink_extent_tree,
 

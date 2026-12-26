@@ -602,13 +602,6 @@ enum {
 #define DEF_HOT_DATA_AGE_THRESHOLD	262144
 #define DEF_WARM_DATA_AGE_THRESHOLD	2621440
 
-/* extent cache type */
-enum extent_type {
-	EX_READ,
-	EX_BLOCK_AGE,
-	NR_EXTENT_CACHES,
-};
-
 struct rb_entry {
 	struct rb_node rb_node;		/* rb node located in rb-tree */
 	union {
