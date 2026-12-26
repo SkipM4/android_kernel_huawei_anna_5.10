@@ -1519,7 +1519,7 @@ static ssize_t haptics_read(struct file *filp, char *buff, size_t len, loff_t *o
 		goto out;
 	}
 	data = (struct drv2605_data *)filp->private_data;
-	count = snprintf(read_buf, PAGE_SIZE, "%d", data->vib_cmd);
+	count = snprintf(read_buf, sizeof(read_buf), "%d", data->vib_cmd);
 	if (copy_to_user(buff, read_buf, len)) {
 		hwlog_err("[haptics_read] copy_to_user failed\n");
 		goto out;

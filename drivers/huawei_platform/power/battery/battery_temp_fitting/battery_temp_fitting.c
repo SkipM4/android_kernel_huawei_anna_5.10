@@ -333,6 +333,9 @@ static void btf_validity_check_for_bt_measured(int *temp)
 	if (!di)
 		return;
 
+	temp_adc = *temp;
+	temp_fitted = *temp;
+
 	if (*temp < BTF_TEMP_LTH) {
 		switch (di->fitting_mode) {
 		case BTF_MODE_LINEAR:

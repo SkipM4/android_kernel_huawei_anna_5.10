@@ -292,7 +292,7 @@ ssize_t mcskytone_dev_write(struct file *file, const char __user *buf, size_t le
 
 	if (buf == NULL) {
 		hwlog_err("mcskytone_dev_write user buf is NULL\n");
-		ret == BSP_ERR_MCSKYTONE_PARAM_ERR;
+		ret = BSP_ERR_MCSKYTONE_PARAM_ERR;
 		return ret;
 	}
 
