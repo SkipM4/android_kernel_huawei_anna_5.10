@@ -279,6 +279,8 @@ int rdr_get_reboot_state(void);
 void rdr_set_saving_state(int state);
 int rdr_get_restoring_state(void);
 
+int rdr_read_area_sizes(const struct device_node *np, u32 *count, u32 *sizes,
+			u32 capacity);
 int rdr_common_early_init(void);
 int rdr_common_init(void);
 u64 rdr_reserved_phymem_addr(void);
