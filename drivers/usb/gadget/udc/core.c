@@ -1519,7 +1519,6 @@ void usb_del_gadget(struct usb_gadget *gadget)
 	udc->teardown = true;
 	spin_unlock_irqrestore(&android_udc_state_lock, flags);
 	flush_work(&gadget->work);
-	gadget->udc = NULL;
 	device_unregister(&udc->dev);
 	device_del(&gadget->dev);
 }
