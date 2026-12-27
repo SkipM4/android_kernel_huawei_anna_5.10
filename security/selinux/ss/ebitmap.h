@@ -66,19 +66,19 @@ static inline unsigned int ebitmap_start_positive(struct ebitmap *e,
 	return ebitmap_length(e);
 }
 
+static inline void ebitmap_init_with_protection(struct ebitmap *e, bool protectable)
+{
+	memset(e, 0, sizeof(*e));
 #ifdef CONFIG_HKIP_SELINUX_PROT
-static inline void ebitmap_init(struct ebitmap *e, const bool protectable)
-{
-	memset(e, 0, sizeof(*e));
 	e->protectable = protectable;
-}
-#else
-static inline void ebitmap_init(struct ebitmap *e, const bool protectable)
-{
-	(void)protectable;
-	memset(e, 0, sizeof(*e));
-}
 #endif
+}
+
+/* Policy bitmaps follow the protection mode of the selected policydb. */
+static inline void ebitmap_init(struct ebitmap *e)
+{
+	ebitmap_init_with_protection(e, HKIP_SELINUX_EBITMAP_RO);
+}
 
 static inline unsigned int ebitmap_next_positive(struct ebitmap *e,
 						 struct ebitmap_node **n,
