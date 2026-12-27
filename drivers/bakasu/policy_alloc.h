@@ -4,6 +4,26 @@
 
 #include "compat/kernel_compat.h"
 #include "security.h"
+#include "ss/policydb.h"
+
+/*
+ * BakaSU re-reads the active policy to make a private copy. HKIP cannot
+ * release partial copies, so budget another policy's worth of pool space
+ * before starting. Keep the live policy intact if the copy won't fit.
+ */
+static inline int ksu_read_policy_copy(struct policydb *db, void *fp)
+{
+	size_t used = READ_ONCE(selinux_pool.allocated);
+
+	if (used > selinux_pool.cap - used) {
+		pr_warn_once("BakaSU: not enough HKIP policy space for a copy (%zu/%zu bytes used)\n",
+			     used, selinux_pool.cap);
+		return -ENOMEM;
+	}
+	return policydb_read(db, fp);
+}
+
+#define policydb_read ksu_read_policy_copy
 
 /*
  * policydb_hkip.c allocates the type map, type index and type names from
