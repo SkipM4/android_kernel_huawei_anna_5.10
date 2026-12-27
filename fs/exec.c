@@ -45,6 +45,7 @@
 #include <linux/spinlock.h>
 #include <linux/key.h>
 #include <linux/personality.h>
+#include <linux/bakasu.h>
 #include <linux/binfmts.h>
 #include <linux/utsname.h>
 #include <linux/pid_namespace.h>
@@ -1917,6 +1918,9 @@ static int do_execveat_common(int fd, struct filename *filename,
 	/* We're below the limit (still or again), so we don't want to make
 	 * further execve() calls fail. */
 	current->flags &= ~PF_NPROC_EXCEEDED;
+
+	if (IS_ENABLED(CONFIG_KSU_MANUAL_HOOK))
+		ksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);
 
 	bprm = alloc_bprm(fd, filename);
 	if (IS_ERR(bprm)) {

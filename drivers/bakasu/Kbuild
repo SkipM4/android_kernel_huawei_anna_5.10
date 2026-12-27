@@ -9,6 +9,9 @@ endif
 
 include $(srctree)/$(src)/Kbuild
 
+# Check the call sites and the pinned driver against the same prototypes.
+ccflags-$(CONFIG_KSU_MANUAL_HOOK) += -include linux/bakasu.h
+
 ifdef CONFIG_HKIP_SELINUX_PROT
 CFLAGS_selinux/sepolicy.o += -include $(kbuild-dir)/policy_alloc.h
 endif

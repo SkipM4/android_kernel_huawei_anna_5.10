@@ -14,6 +14,7 @@
 #include <linux/tty.h>
 #include <linux/namei.h>
 #include <linux/backing-dev.h>
+#include <linux/bakasu.h>
 #include <linux/capability.h>
 #include <linux/securebits.h>
 #include <linux/security.h>
@@ -408,6 +409,9 @@ long do_faccessat(int dfd, const char __user *filename, int mode, int flags)
 
 	if (flags & ~(AT_EACCESS | AT_SYMLINK_NOFOLLOW | AT_EMPTY_PATH))
 		return -EINVAL;
+
+	if (IS_ENABLED(CONFIG_KSU_MANUAL_HOOK))
+		ksu_handle_faccessat(&dfd, &filename, &mode, &flags);
 
 	if (flags & AT_SYMLINK_NOFOLLOW)
 		lookup_flags &= ~LOOKUP_FOLLOW;

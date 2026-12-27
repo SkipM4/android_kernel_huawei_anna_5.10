@@ -5,6 +5,7 @@
  *  Copyright (C) 1991, 1992  Linus Torvalds
  */
 
+#include <linux/bakasu.h>
 #include <linux/export.h>
 #include <linux/mm.h>
 #include <linux/errno.h>
@@ -215,6 +216,9 @@ out:
 int vfs_fstatat(int dfd, const char __user *filename,
 			      struct kstat *stat, int flags)
 {
+	if (IS_ENABLED(CONFIG_KSU_MANUAL_HOOK))
+		ksu_handle_stat(&dfd, &filename, &flags);
+
 	return vfs_statx(dfd, filename, flags | AT_NO_AUTOMOUNT,
 			 stat, STATX_BASIC_STATS);
 }
@@ -410,6 +414,8 @@ SYSCALL_DEFINE2(newfstat, unsigned int, fd, struct stat __user *, statbuf)
 
 	if (!error)
 		error = cp_new_stat(&stat, statbuf);
+	if (!error && IS_ENABLED(CONFIG_KSU_MANUAL_HOOK))
+		ksu_handle_newfstat_ret(&fd, &statbuf);
 
 	return error;
 }
@@ -549,6 +555,8 @@ SYSCALL_DEFINE2(fstat64, unsigned long, fd, struct stat64 __user *, statbuf)
 
 	if (!error)
 		error = cp_new_stat64(&stat, statbuf);
+	if (!error && IS_ENABLED(CONFIG_KSU_MANUAL_HOOK))
+		ksu_handle_fstat64_ret(&fd, &statbuf);
 
 	return error;
 }
