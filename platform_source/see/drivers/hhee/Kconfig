@@ -64,7 +64,7 @@ config DEBUG_HKIP_PRMEM
 config PRMEM_MAX_MEMORY
 	int "Maximum phys memory in MB for prmem, in chunks of 2MB"
 	depends on HKIP_PRMEM
-	range 2 20
+	range 2 28
 	default 6
 	help
 	  The system will refuse allocations requests beyond the set value.

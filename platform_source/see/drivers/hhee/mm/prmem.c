@@ -379,7 +379,7 @@ static bool get_phys_pages(struct prmem_phys_db *db, struct page **p,
 	}
 	get_phys_db_pages(&tmp_db, p, pages_nr);
 	if (memcmp(&tmp_db, db, sizeof(struct prmem_phys_db)))
-		wr_assign(*db, tmp_db);
+		wr_memcpy(db, &tmp_db, sizeof(tmp_db));
 	return true;
 }
 
@@ -463,7 +463,7 @@ static int put_phys_pages(struct prmem_phys_db *db, struct prmem_node *node)
 	}
 out:
 	if (memcmp(&tmp_db, db, sizeof(struct prmem_phys_db)))
-		wr_assign(*db, tmp_db);
+		wr_memcpy(db, &tmp_db, sizeof(tmp_db));
 	return (node->size - offset) / PAGE_SIZE;
 }
 
@@ -479,7 +479,7 @@ static int put_phys_page(struct prmem_phys_db *db, struct page *page)
 	}
 	retval = put_phys_db_page(&tmp_db, page);
 	if (memcmp(&tmp_db, db, sizeof(struct prmem_phys_db)))
-		wr_assign(*db, tmp_db);
+		wr_memcpy(db, &tmp_db, sizeof(tmp_db));
 	return retval;
 }
 
