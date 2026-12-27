@@ -157,7 +157,10 @@ void xreclaimer_exit_mmap(struct mm_struct *mm)
 {
 	struct xreclaimer_mm *xrmm = &mm->mm_xreclaimer;
 
-	if(unlikely(mm_is_oom_victim(mm)))
+	/* exit_mmap() already excludes xreclaimer_reap_task_mm() readers. */
+	mmap_assert_write_locked(mm);
+
+	if (unlikely(mm_is_oom_victim(mm)))
 		return;
 
 	if (!test_bit(XRMMF_QUEUED, &xrmm->xrmm_flags))
@@ -168,9 +171,6 @@ void xreclaimer_exit_mmap(struct mm_struct *mm)
 
 	if (!test_bit(MMF_OOM_SKIP, &mm->flags))
 		set_bit(MMF_OOM_SKIP, &mm->flags);
-
-	mmap_write_lock(mm);
-	mmap_write_unlock(mm);
 }
 
 void xreclaimer_cond_self_reclaim(int exit_code)
