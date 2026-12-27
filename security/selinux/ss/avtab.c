@@ -85,10 +85,8 @@ avtab_insert_node(struct avtab *h, int hvalue,
 		xperms = pzalloc(&selinux_pool,
 				 sizeof(struct avtab_extended_perms),
 				 PRMEM_NO_FLAGS);
-		if (xperms == NULL) {
-			pfree(newnode);
+		if (xperms == NULL)
 			return NULL;
-		}
 		*xperms = *(datum->u.xperms);
 		newnode->datum.u.xperms = xperms;
 	} else {
@@ -322,27 +320,9 @@ avtab_search_node_next(struct avtab_node *node, int specified)
 #ifdef CONFIG_HKIP_SELINUX_PROT
 void avtab_destroy(struct avtab *h)
 {
-	int i;
-	struct avtab_node *cur, *temp;
-
-	if (!h)
-		return;
-
-	for (i = 0; i < h->nslot; i++) {
-		cur = h->htable[i];
-		while (cur) {
-			temp = cur;
-			cur = cur->next;
-			if (temp->key.specified & AVTAB_XPERMS)
-				pfree(temp->datum.u.xperms);
-			pfree(temp->datum.u.xperms);
-		}
-	}
-	pfree(temp->datum.u.xperms);
-	h->htable = NULL;
-	h->nel = 0;
-	h->nslot = 0;
-	h->mask = 0;
+	/* The buckets, nodes and xperms are suballocations of selinux_pool. */
+	if (h)
+		avtab_init(h);
 }
 #else
 void avtab_destroy(struct avtab *h)

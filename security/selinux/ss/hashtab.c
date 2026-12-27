@@ -82,22 +82,10 @@ int __hashtab_insert(struct hashtab *h, struct hashtab_node **dst,
 
 void hashtab_destroy(struct hashtab *h)
 {
+#ifndef CONFIG_HKIP_SELINUX_PROT
 	u32 i;
 	struct hashtab_node *cur, *temp;
 
-#ifdef CONFIG_HKIP_SELINUX_PROT
-	for (i = 0; i < h->size; i++) {
-		cur = h->htable[i];
-		while (cur) {
-			temp = cur;
-			cur = cur->next;
-			pfree(temp);
-		}
-		h->htable[i] = NULL;
-	}
-
-	pfree(h->htable);
-#else
 	for (i = 0; i < h->size; i++) {
 		cur = h->htable[i];
 		while (cur) {
@@ -110,6 +98,7 @@ void hashtab_destroy(struct hashtab *h)
 
 	kfree(h->htable);
 #endif
+	/* HKIP owns the buckets and nodes for the lifetime of selinux_pool. */
 	h->htable = NULL;
 }
 
@@ -171,8 +160,8 @@ int hashtab_duplicate(struct hashtab *new, struct hashtab *orig,
 
 	memset(new, 0, sizeof(*new));
 #ifdef CONFIG_HKIP_SELINUX_PROT
-	unsigned long size = orig->size * sizeof(*new->htable);
-	new->htable = pmalloc(&selinux_pool, size, PRMEM_NO_FLAGS);
+	new->htable = pmalloc(&selinux_pool, orig->size * sizeof(*new->htable),
+			      PRMEM_NO_FLAGS);
 #else
 	new->htable = kcalloc(orig->size, sizeof(*new->htable), GFP_KERNEL);
 #endif
@@ -187,24 +176,19 @@ int hashtab_duplicate(struct hashtab *new, struct hashtab *orig,
 #ifdef CONFIG_HKIP_SELINUX_PROT
 			tmp = pzalloc(&selinux_pool, sizeof(struct hashtab_node),
 				      PRMEM_NO_FLAGS);
-			if (!tmp)
-				goto error;
-			rc = copy(tmp, cur, args);
-			if (rc) {
-				pfree(tmp);
-				goto error;
-			}
 #else
 			tmp = kmem_cache_zalloc(hashtab_node_cachep,
 						GFP_KERNEL);
+#endif
 			if (!tmp)
 				goto error;
 			rc = copy(tmp, cur, args);
 			if (rc) {
+#ifndef CONFIG_HKIP_SELINUX_PROT
 				kmem_cache_free(hashtab_node_cachep, tmp);
+#endif
 				goto error;
 			}
-#endif
 			tmp->next = NULL;
 			if (!tail)
 				new->htable[i] = tmp;
@@ -218,25 +202,8 @@ int hashtab_duplicate(struct hashtab *new, struct hashtab *orig,
 	return 0;
 
  error:
-#ifdef CONFIG_HKIP_SELINUX_PROT
-	for (i = 0; i < new->size; i++) {
-		for (cur = new->htable[i]; cur; cur = tmp) {
-			tmp = cur->next;
-			destroy(cur->key, cur->datum, args);
-			pfree(cur);
-		}
-	}
-	pfree(new->htable);
-#else
-	for (i = 0; i < new->size; i++) {
-		for (cur = new->htable[i]; cur; cur = tmp) {
-			tmp = cur->next;
-			destroy(cur->key, cur->datum, args);
-			kmem_cache_free(hashtab_node_cachep, cur);
-		}
-	}
-	kfree(new->htable);
-#endif
+	hashtab_map(new, destroy, args);
+	hashtab_destroy(new);
 	memset(new, 0, sizeof(*new));
 	return -ENOMEM;
 }
