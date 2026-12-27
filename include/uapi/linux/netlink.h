@@ -30,6 +30,7 @@
 #define NETLINK_CRYPTO		21	/* Crypto layer */
 #define NETLINK_SMC		22	/* SMC monitoring */
 
+#ifdef __KERNEL__
 #ifdef CONFIG_CHR_NETLINK_MODULE
 #define NETLINK_CHR_EVENT_NL 23
 #endif
@@ -40,15 +41,17 @@
 #ifdef CONFIG_HW_DPIMARK_MODULE
 #define NETLINK_HW_DPI  25
 #endif
+#endif /* __KERNEL__ */
 #define NETLINK_INET_DIAG	NETLINK_SOCK_DIAG
 
 #define NETLINK_HW_LOGCAT     29
 
-#ifdef CONFIG_HUAWEI_KSTATE
+#if defined(__KERNEL__) && defined(CONFIG_HUAWEI_KSTATE)
 #define NETLINK_HW_KSTATE  30 /* kstate send event to user */
 #endif
 
 #define NETLINK_HW_LOGCAT_EXT 31
+#ifdef __KERNEL__
 /* netd communicate with hwfilter */
 #ifdef CONFIG_HW_NETFILTER_MODULE
 #define NETLINK_HW_NF 32
@@ -73,12 +76,13 @@
 #ifdef CONFIG_HW_WAUDIO_MODULE
 #define NETLINK_WIFI_AUDIO_EVENT 42 /* Huawei wifi audio event */
 #endif
+#endif /* __KERNEL__ */
 
 #define NETLINK_WIFI_EXT 44
 
 #define MAX_LINKS 45
 
-#ifdef CONFIG_CONNECTIVITY_HI110X
+#if defined(__KERNEL__) && defined(CONFIG_CONNECTIVITY_HI110X)
 #define NETLINK_WIFI_DFR_HISI   27
 #define NETLINK_WIFI_SDT_HISI   28
 #endif
@@ -208,7 +212,7 @@ enum nlmsgerr_attrs {
 #define NETLINK_EXT_ACK			11
 #define NETLINK_GET_STRICT_CHK		12
 
-#ifdef CONFIG_RIL_SIM_NETLINK_MODULE
+#if defined(__KERNEL__) && defined(CONFIG_RIL_SIM_NETLINK_MODULE)
 #define NETLINK_RIL_EVENT_SIM 36
 #endif
 

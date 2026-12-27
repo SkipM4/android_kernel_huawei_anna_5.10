@@ -46,11 +46,11 @@ enum {
 
 enum tz_desc_id {
 	TZ_RETURN_FLAG      = 0x01,
-#ifdef CONFIG_DFX_DEBUG_FS
+#if defined(__KERNEL__) && defined(CONFIG_DFX_DEBUG_FS)
 	TZ_RETURN_BACK_FLAG = 0x04,
 #endif
 	TZ_FORCE_CLOSE_FLAG = 0x08,
-#ifdef CONFIG_DFX_DEBUG_FS
+#if defined(__KERNEL__) && defined(CONFIG_DFX_DEBUG_FS)
 	TZ_FORCE_OPEN_FLAG  = 0x10,
 #endif
 	TZ_DESC_MAX,
@@ -64,6 +64,7 @@ enum vendor_ctrl_desc_id {
 	VENDOR_CTRL_MAX,
 };
 
+#ifdef __KERNEL__
 #ifndef CONFIG_DFX_DEBUG_FS
 void delete_ufs_product_name(char *cmdline);
 #endif
@@ -79,5 +80,6 @@ static inline void ufs_change_vol_post(void)
 {
 }
 #endif
+#endif /* __KERNEL__ */
 
 #endif /* UAPI_UFS_H_ */

@@ -243,7 +243,7 @@ struct binder_version {
 #define BINDER_CURRENT_PROTOCOL_VERSION 8
 #endif
 
-#ifdef CONFIG_HW_BINDER_SCHED
+#if defined(__KERNEL__) && defined(CONFIG_HW_BINDER_SCHED)
 #define MAX_BG_WAITING_TIME_NS 1000000000  /* bg max waiting time(ns) */
 #define MAX_CHECK_TIMEOUT_TIME_NS 100000000 /* bg timeout check(ns) */
 #define MIN_APPLICATION_UID 10000 /* min uid to conrtrol */
@@ -651,11 +651,13 @@ enum binder_driver_command_protocol {
 	 */
 };
 
+#ifdef __KERNEL__
 #ifdef CONFIG_HUAWEI_KSTATE
 bool check_binder_calling_work(int calledPid);
 #endif /* CONFIG_HUAWEI_KSTATE */
 #ifdef CONFIG_HW_CGROUP_WORKINGSET
 int workingset_wakeup_preread_binder(int pid);
 #endif
+#endif /* __KERNEL__ */
 #endif /* _UAPI_LINUX_BINDER_H */
 

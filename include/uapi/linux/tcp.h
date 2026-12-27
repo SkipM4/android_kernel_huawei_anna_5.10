@@ -133,12 +133,14 @@ enum {
 #define TCP_REPAIR_ON		1
 #define TCP_REPAIR_OFF		0
 #define TCP_REPAIR_OFF_NO_WP	-1	/* Turn off without window probes */
+#ifdef __KERNEL__
 #ifdef CONFIG_HUAWEI_BASTET
 #define TCP_RECONN		100
 #endif
 #ifdef CONFIG_HUAWEI_TCP_QUICK_START
 #define TCP_QUICK_START 	121
 #endif
+#endif /* __KERNEL__ */
 
 struct tcp_repair_opt {
 	__u32	opt_code;

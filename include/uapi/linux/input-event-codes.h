@@ -274,7 +274,7 @@
 #define KEY_F23			193
 #define KEY_F24			194
 
-#ifdef  CONFIG_KEYBOARD_GPIO_FUNC_KEY
+#if defined(__KERNEL__) && defined(CONFIG_KEYBOARD_GPIO_FUNC_KEY)
 #define KEY_F26			766 /* func key for Libra */
 #endif
 

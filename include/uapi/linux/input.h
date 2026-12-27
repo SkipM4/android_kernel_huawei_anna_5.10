@@ -511,7 +511,7 @@ struct ff_effect {
 #define FF_MAX		0x7f
 #define FF_CNT		(FF_MAX+1)
 
-#ifdef CONFIG_VOLUMEKEY_COMBINATION
+#if defined(__KERNEL__) && defined(CONFIG_VOLUMEKEY_COMBINATION)
 #define VOL_DOWN_BIT		(0)
 #define VOL_UP_BIT		(1)
 

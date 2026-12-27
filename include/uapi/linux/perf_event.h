@@ -33,6 +33,7 @@ enum perf_type_id {
 	PERF_TYPE_HW_CACHE			= 3,
 	PERF_TYPE_RAW				= 4,
 	PERF_TYPE_BREAKPOINT			= 5,
+#ifdef __KERNEL__
 #ifdef CONFIG_ARM_DSU_PMU
 	PERF_TYPE_DSU,
 #endif
@@ -42,6 +43,7 @@ enum perf_type_id {
 #if defined(CONFIG_DFX_PERF_STAT) || defined(CONFIG_DFX_PERF_STAT64)
 	PERF_TYPE_PERF_STAT,
 #endif
+#endif /* __KERNEL__ */
 	PERF_TYPE_MAX,				/* non-ABI */
 };
 

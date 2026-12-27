@@ -9,7 +9,7 @@ enum thermal_device_mode {
 	THERMAL_DEVICE_ENABLED,
 };
 
-#if defined(CONFIG_THERMAL_TSENSOR) || defined(CONFIG_THERMAL_PERIPHERAL)
+#if defined(__KERNEL__) && (defined(CONFIG_THERMAL_TSENSOR) || defined(CONFIG_THERMAL_PERIPHERAL))
 enum thermal_trip_activation_mode {
 	THERMAL_TRIP_ACTIVATION_DISABLED = 0,
 	THERMAL_TRIP_ACTIVATION_ENABLED,
@@ -21,6 +21,7 @@ enum thermal_trip_type {
 	THERMAL_TRIP_PASSIVE,
 	THERMAL_TRIP_HOT,
 	THERMAL_TRIP_CRITICAL,
+#ifdef __KERNEL__
 #if defined(CONFIG_THERMAL_TSENSOR) || defined(CONFIG_THERMAL_PERIPHERAL)
 	THERMAL_TRIP_CONFIGURABLE_HI,
 	THERMAL_TRIP_CONFIGURABLE_LOW,
@@ -32,6 +33,7 @@ enum thermal_trip_type {
 	THERMAL_TRIP_BELOW_VR_MIN,
 	THERMAL_TRIP_OVER_SKIN,
 #endif
+#endif /* __KERNEL__ */
 };
 
 /* Adding event notification support elements */

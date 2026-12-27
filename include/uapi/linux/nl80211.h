@@ -1406,6 +1406,7 @@ enum nl80211_commands {
 	NL80211_CMD_UNPROT_BEACON,
 
 	NL80211_CMD_CONTROL_PORT_FRAME_TX_STATUS,
+#ifdef __KERNEL__
 #ifdef CONFIG_HW_VOWIFI
 	NL80211_CMD_VOWIFI = 201,
 #endif
@@ -1418,6 +1419,7 @@ enum nl80211_commands {
 #ifdef CONFIG_HW_GET_P2P_TX_RATE
 	NL80211_CMD_GET_P2P_TX_RATE = 204,
 #endif /* CONFIG_HW_GET_P2P_TX_RATE */
+#endif /* __KERNEL__ */
 	/* add new commands above here */
 
 	/* used to define NL80211_CMD_MAX below */
@@ -4705,7 +4707,7 @@ enum nl80211_auth_type {
 	NL80211_AUTHTYPE_FILS_SK,
 	NL80211_AUTHTYPE_FILS_SK_PFS,
 	NL80211_AUTHTYPE_FILS_PK,
-#ifdef CONFIG_CONNECTIVITY_HI110X
+#if defined(__KERNEL__) && defined(CONFIG_CONNECTIVITY_HI110X)
 	NL80211_AUTHTYPE_TBPEKE,
 #endif
 
@@ -4746,7 +4748,7 @@ enum nl80211_wpa_versions {
 	NL80211_WPA_VERSION_1 = 1 << 0,
 	NL80211_WPA_VERSION_2 = 1 << 1,
 	NL80211_WPA_VERSION_3 = 1 << 2,
-#if defined(CONFIG_BCMDHD) || defined(CONFIG_CONNECTIVITY_HI110X)
+#if defined(__KERNEL__) && (defined(CONFIG_BCMDHD) || defined(CONFIG_CONNECTIVITY_HI110X))
 	NL80211_WAPI_VERSION_1 = 1 << 3,
 #endif
 
