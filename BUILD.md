@@ -10,6 +10,27 @@ The TEE client and related firmware interface changes use the Huawei
 ALN-AL00 HarmonyOS 4.2 Linux 5.10.43 release as a reference. See the
 individual commits for attribution and the adaptations required on Anna.
 
+## BakaSU checkout
+
+On `bakasu`, initialize the pinned [BakaSU](https://github.com/Baka-SU/BakaSU)
+submodule before configuring the kernel. Run from the kernel repository root:
+
+```bash
+git submodule update --init --checkout -- BakaSU
+git -C BakaSU rev-parse --is-shallow-repository  # false
+git -C BakaSU rev-list --count HEAD              # 4654 at 177b0144
+```
+
+A source archive does not contain the submodule history. If the submodule
+is shallow, run `git -C BakaSU fetch --unshallow --tags`. Do not use
+`submodule update --remote` for a reproducible build.
+
+The driver, manager and `ksud` derive the version code from **BakaSU's**
+commit count, not this kernel's. At the pinned revision the driver reports
+`v1.0.0-177b0144` and code `35354` (`30700 + 4654`). The kernel embeds the
+preinit runner, not `ksud`. The manager packages `ksud` separately. Use the
+same submodule revision for matching version codes; display names can differ.
+
 ## Build
 
 Set `CLANG_DIR` to the absolute path of Android's `clang-r416183b1`
@@ -18,7 +39,7 @@ on `PATH`. Run the following in Bash from the kernel source root:
 
 ```bash
 export PATH="$CLANG_DIR/bin:$PATH"
-args=(ARCH=arm64 LOCALVERSION= O=../out/anna-5.10.276
+args=(ARCH=arm64 LOCALVERSION= O=../out/anna-5.10.276-bakasu
       CLANG_PREBUILTS_PATH="$CLANG_DIR/"
       CLANG_FLAGS="--target=aarch64-linux-gnu -fintegrated-as"
       HOSTCFLAGS_extract-cert.o=-DOPENSSL_ENGINE_STUBS)
@@ -26,9 +47,21 @@ make "${args[@]}" merge_kirin990_defconfig
 make "${args[@]}" -j8
 ```
 
-The defconfig is a single file; no external configuration fragments are
-required. The host flag is for `extract-cert` on OpenSSL 3 systems.
-The compressed kernel is `../out/anna-5.10.276/arch/arm64/boot/Image.gz`,
+The single Anna defconfig selects the built-in driver, tracepoint hooks
+and the exported headers needed by the preinit runner. No external
+configuration fragments are required. The host flag is for `extract-cert`
+on OpenSSL 3 systems.
+
+The compressed kernel is `../out/anna-5.10.276-bakasu/arch/arm64/boot/Image.gz`,
 not a flashable boot image. Anna uses a v2 boot image and a separate
 ramdisk partition. Retain the matching stock DTB, command line and
 embedded ramdisk when replacing the kernel.
+
+## Validation scope
+
+The `5.10.276` build with BakaSU `177b0144` passed kernel and module builds.
+The linked version fields and embedded ARM64 runner were checked in the
+compressed image. SELinux and HKIP policy protection remain enabled. The
+adapter in `drivers/bakasu/` keeps the three policy type arrays in Huawei's
+SELinux pool when they grow. Boot, policy updates within that fixed-size
+pool and version reporting in the Android app still need device testing.
