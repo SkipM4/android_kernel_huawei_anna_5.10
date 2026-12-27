@@ -58,31 +58,51 @@ with the caller's original permissions. Changing credentials during the
 package list rename triggered Huawei's integrity check and terminated
 `system_server` just after boot completion. The submodule stays unchanged.
 
+With HKIP SELinux protection enabled, the same build step applies
+`sepolicy.patch` and `rules.patch` in the output directory. New type data
+uses the policy pool. The driver write-protects new allocations before
+publishing a policy and also restores protection on error paths.
+
 The compressed kernel is `../out/anna-5.10.276-bakasu/arch/arm64/boot/Image.gz`,
 not a flashable boot image. Anna uses a v2 boot image and a separate
 ramdisk partition. Retain the matching stock DTB, command line and
 embedded ramdisk when replacing the kernel.
+
+## HKIP memory budget
+
+The stock policy uses about 5.93 MiB. BakaSU creates both a backup and
+a working copy during startup. HKIP does not reclaim individual allocations
+when the original policy is retired. With the old 8 MiB limit the first
+copy failed with `-ENOMEM`: the manager could see the driver, but its
+service could not enter the `ksu` domain and the app list timed out.
+
+Anna now uses a 24 MiB SELinux pool within a 28 MiB PRMEM budget (14
+physical chunks of 2 MiB). This reserves 20 MiB more physical memory than
+before. After startup the protected policy pool held about 19.15 MiB on
+both boots. The remaining 4.85 MiB cannot hold another full copy. The
+existing capacity check rejects further full-policy copies with `-ENOMEM`;
+this configuration does not support repeated live policy replacement.
 
 ## Validation scope
 
 **Android boots with the separate Magisk 28102 ramdisk.** The `5.10.276`
 kernel with BakaSU `177b0144` built with both modules and retained all
 baseline symbol CRCs. Only `boot` was flashed. Both partitions matched
-their expected images on readback. The kernel recognized the installed
-`v1.0.0` manager (35341). The `ksud` executable was absent at its standard
-location. The app's version display and BakaSU authorization were not
+their expected images on readback. SELinux remained enforcing and the
+HKIP policy pool was write-protected.
+
+The `v1.0.0` manager (35341) displayed the driver version and loaded
+selectable app rows on the Superuser page. Its child shells entered
+`u:r:ksu:s0` while the manager remained in its app domain. The installed
+`ksud` matched the manager's ARM64 binary. After a normal reboot, `ksud`
+reported boot completion and the app list loaded again. Neither run
+reproduced the 30-second service timeout. No third-party root grant was
 tested. SUSFS was not enabled.
 
-During the first ten minutes, `system_server` retained the same PID and
-the package and window services stayed available. No sampled task was
-blocked in xreclaimer after removing the recursive write lock in
-`exit_mmap()`. One early `vendor_init` child received SIGSEGV. A replacement
-was running, PID 1 survived, and the cause remains undetermined.
-
-SELinux remained enforcing and the active HKIP policy remained protected.
-It consumes about 5.93 MiB of an 8 MiB pool. A second copy does not fit:
-the driver returns `-ENOMEM` before allocating it rather than exhausting
-the pool. BakaSU policy changes requiring that copy are unavailable.
+The package and window services stayed available. The earlier xreclaimer
+stall stopped after removing the recursive write lock in `exit_mmap()`.
+An early `init` child still received SIGSEGV on both boots. PID 1 survived
+and a `vendor_init` process was running. The cause remains undetermined.
 
 The earlier tracepoint configuration redirected PID 1's `faccessat` from
 syscall 48 to 42, returning `ENOSYS` and causing `magiskinit` to exit.
