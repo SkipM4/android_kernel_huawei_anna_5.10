@@ -387,6 +387,11 @@ void ebitmap_destroy(struct ebitmap *e)
 	if (!e)
 		return;
 
+#ifdef CONFIG_HKIP_SELINUX_PROT
+	/* Embedded policy bitmaps and their nodes retire with the RO pool. */
+	if (prmem_in_range(e, sizeof(*e), PRMEM_RO_RECL))
+		return;
+#endif
 	n = e->node;
 	while (n) {
 		temp = n;

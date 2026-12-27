@@ -138,8 +138,9 @@ config HKIP_SELINUX_PROT
 config HKIP_SELINUX_POLDB_SIZE_MB
 	int "SELinux policydb maximum allocation size, in MB"
 	depends on HKIP_SELINUX_PROT
-	range 1 15
+	range 1 24
 	default 8
 	help
-	  This option sets the default value for the 'checkreqprot' flag
-	  that determines whether SELinux checks the protection requested
+	  Limit the protected memory shared by all policy databases. The
+	  pool retains individual allocations when a policy is replaced.
+	  Leave room in PRMEM_MAX_MEMORY for metadata and other pools.

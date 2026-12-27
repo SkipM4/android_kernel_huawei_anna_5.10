@@ -82,7 +82,11 @@ int __hashtab_insert(struct hashtab *h, struct hashtab_node **dst,
 
 void hashtab_destroy(struct hashtab *h)
 {
-#ifndef CONFIG_HKIP_SELINUX_PROT
+#ifdef CONFIG_HKIP_SELINUX_PROT
+	/* Permission tables are embedded in write-protected class data. */
+	if (prmem_in_range(h, sizeof(*h), PRMEM_RO_RECL))
+		return;
+#else
 	u32 i;
 	struct hashtab_node *cur, *temp;
 
@@ -98,7 +102,6 @@ void hashtab_destroy(struct hashtab *h)
 
 	kfree(h->htable);
 #endif
-	/* HKIP owns the buckets and nodes for the lifetime of selinux_pool. */
 	h->htable = NULL;
 }
 
