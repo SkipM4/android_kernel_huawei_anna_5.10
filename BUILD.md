@@ -34,7 +34,7 @@ same submodule revision for matching version codes; display names can differ.
 ## Build
 
 Set `CLANG_DIR` to the absolute path of Android's `clang-r416183b1`
-directory (Clang 12.0.7). Put the kernel build tools, including `bc`,
+directory (Clang 12.0.7). Put the kernel build tools, including `bc` and `patch`,
 on `PATH`. Run the following in Bash from the kernel source root:
 
 ```bash
@@ -47,10 +47,16 @@ make "${args[@]}" merge_kirin990_defconfig
 make "${args[@]}" -j8
 ```
 
-The single Anna defconfig selects the built-in driver, tracepoint hooks
-and the exported headers needed by the preinit runner. No external
-configuration fragments are required. The host flag is for `extract-cert`
-on OpenSSL 3 systems.
+The single Anna defconfig selects the built-in driver, the non-GKI
+`CONFIG_KSU_MANUAL_HOOK` interface and the exported headers needed by the
+preinit runner. No external configuration fragments are required. The host
+flag is for `extract-cert` on OpenSSL 3 systems.
+
+With HHEE enabled, `drivers/bakasu/Kbuild` applies `tracker.patch` to a
+generated copy of the package tracker in the output directory. Scans run
+with the caller's original permissions. Changing credentials during the
+package list rename triggered Huawei's integrity check and terminated
+`system_server` just after boot completion. The submodule stays unchanged.
 
 The compressed kernel is `../out/anna-5.10.276-bakasu/arch/arm64/boot/Image.gz`,
 not a flashable boot image. Anna uses a v2 boot image and a separate
@@ -59,21 +65,27 @@ embedded ramdisk when replacing the kernel.
 
 ## Validation scope
 
-**Boot failed with the separate Magisk 28102 ramdisk.** With the release
-manager `v1.0.0` (35341) installed, the kernel reached `/init`, but
-`magiskinit` reported `ENOSYS` on several file operations. PID 1 exited
-with status 1, triggering a kernel panic before Android started. Restoring
-the previous non-BakaSU `5.10.276` boot image alone restored normal startup.
-Both partitions matched their pre-test contents after rollback.
+**Android boots with the separate Magisk 28102 ramdisk.** The `5.10.276`
+kernel with BakaSU `177b0144` built with both modules and retained all
+baseline symbol CRCs. Only `boot` was flashed. Both partitions matched
+their expected images on readback. The kernel recognized the installed
+`v1.0.0` manager (35341). The `ksud` executable was absent at its standard
+location. The app's version display and BakaSU authorization were not
+tested. SUSFS was not enabled.
 
-The reboot kprobe also failed to register: the Anna defconfig disables
-`CONFIG_KPROBES`. This explains that registration error, not necessarily
-the later `ENOSYS` errors. Identify the first failing file operation before
-retesting. A stock, unmodified ramdisk has not been tested with this build.
+During the first ten minutes, `system_server` retained the same PID and
+the package and window services stayed available. No sampled task was
+blocked in xreclaimer after removing the recursive write lock in
+`exit_mmap()`. One early `vendor_init` child received SIGSEGV. A replacement
+was running, PID 1 survived, and the cause remains undetermined.
 
-The `5.10.276` build with BakaSU `177b0144` passed kernel and module builds.
-The linked version fields and embedded ARM64 runner were checked in the
-compressed image. SELinux and HKIP policy protection remain enabled. The
-adapter in `drivers/bakasu/` keeps the three policy type arrays in Huawei's
-SELinux pool when they grow. Policy updates within that fixed-size pool
-and version reporting in the Android app remain unverified.
+SELinux remained enforcing and the active HKIP policy remained protected.
+It consumes about 5.93 MiB of an 8 MiB pool. A second copy does not fit:
+the driver returns `-ENOMEM` before allocating it rather than exhausting
+the pool. BakaSU policy changes requiring that copy are unavailable.
+
+The earlier tracepoint configuration redirected PID 1's `faccessat` from
+syscall 48 to 42, returning `ENOSYS` and causing `magiskinit` to exit.
+Enabling kprobes did not fix it. The non-GKI interface avoids that path.
+After failed trials, restoring the known-good non-BakaSU `5.10.276` boot
+image alone recovered the device. An unmodified ramdisk was not tested.
