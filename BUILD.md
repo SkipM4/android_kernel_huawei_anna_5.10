@@ -59,9 +59,21 @@ embedded ramdisk when replacing the kernel.
 
 ## Validation scope
 
+**Boot failed with the separate Magisk 28102 ramdisk.** With the release
+manager `v1.0.0` (35341) installed, the kernel reached `/init`, but
+`magiskinit` reported `ENOSYS` on several file operations. PID 1 exited
+with status 1, triggering a kernel panic before Android started. Restoring
+the previous non-BakaSU `5.10.276` boot image alone restored normal startup.
+Both partitions matched their pre-test contents after rollback.
+
+The reboot kprobe also failed to register: the Anna defconfig disables
+`CONFIG_KPROBES`. This explains that registration error, not necessarily
+the later `ENOSYS` errors. Identify the first failing file operation before
+retesting. A stock, unmodified ramdisk has not been tested with this build.
+
 The `5.10.276` build with BakaSU `177b0144` passed kernel and module builds.
 The linked version fields and embedded ARM64 runner were checked in the
 compressed image. SELinux and HKIP policy protection remain enabled. The
 adapter in `drivers/bakasu/` keeps the three policy type arrays in Huawei's
-SELinux pool when they grow. Boot, policy updates within that fixed-size
-pool and version reporting in the Android app still need device testing.
+SELinux pool when they grow. Policy updates within that fixed-size pool
+and version reporting in the Android app remain unverified.
