@@ -1,0 +1,12 @@
+--- a/kernel/selinux/sepolicy.c
++++ b/kernel/selinux/sepolicy.c
+@@ -721,3 +721,3 @@
+     u32 value = ++db->p_types.nprim;
+-    type = (struct type_datum *)kzalloc(sizeof(struct type_datum), GFP_KERNEL);
++    type = pzalloc(&selinux_pool, sizeof(*type), PRMEM_NO_FLAGS);
+     if (!type) {
+@@ -731,3 +731,3 @@
+
+-    char *key = kstrdup(type_name, GFP_KERNEL);
++    char *key = pstrdup(&selinux_pool, type_name, PRMEM_NO_FLAGS);
+     if (!key) {

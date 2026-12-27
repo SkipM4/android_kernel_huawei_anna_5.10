@@ -12,19 +12,28 @@ include $(srctree)/$(src)/Kbuild
 # Check the call sites and the pinned driver against the same prototypes.
 ccflags-$(CONFIG_KSU_MANUAL_HOOK) += -include linux/bakasu.h
 
+# Apply platform changes in the output tree, not the versioned submodule.
+quiet_cmd_bakasu_patch = PATCH   $@
+      cmd_bakasu_patch = patch -s -f -F0 -o $@ $< < $(word 2,$^)
+
 ifdef CONFIG_HKIP_SELINUX_PROT
 CFLAGS_selinux/sepolicy.o += -include $(kbuild-dir)/policy_alloc.h
+CFLAGS_selinux/sepolicy.o += -iquote $(srctree)/$(src)/selinux
+CFLAGS_selinux/rules.o += -iquote $(srctree)/$(src)/selinux
+
+targets += rules.c sepolicy.c
+$(obj)/rules.c $(obj)/sepolicy.c: $(obj)/%.c: $(src)/selinux/%.c $(kbuild-dir)/%.patch FORCE
+	$(call if_changed,bakasu_patch)
+
+$(obj)/selinux/rules.o $(obj)/selinux/sepolicy.o: $(obj)/selinux/%.o: $(obj)/%.c FORCE
+	$(call if_changed_rule,cc_o_c)
 endif
 
 ifdef CONFIG_HHEE
-# Keep package list access under the caller's credentials. Patch only the
-# output tree so that BakaSU's revision and version history stay intact.
-quiet_cmd_tracker = PATCH   $@
-      cmd_tracker = patch -s -f -F0 -o $@ $< < $(kbuild-dir)/tracker.patch
-
+# Keep package list access under the caller's credentials.
 targets += tracker.c
 $(obj)/tracker.c: $(src)/manager/throne_tracker.c $(kbuild-dir)/tracker.patch FORCE
-	$(call if_changed,tracker)
+	$(call if_changed,bakasu_patch)
 
 $(obj)/manager/throne_tracker.o: $(obj)/tracker.c FORCE
 	$(call if_changed_rule,cc_o_c)

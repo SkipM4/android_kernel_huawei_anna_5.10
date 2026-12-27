@@ -1,0 +1,20 @@
+--- a/kernel/selinux/rules.c
++++ b/kernel/selinux/rules.c
+@@ -342,2 +342,3 @@
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0) || defined(KSU_COMPAT_HAS_POLICY_MUTEX)
++    prmem_protect_pool(&selinux_pool);
+     rcu_assign_pointer(selinux_state.policy, pol);
+@@ -349,2 +350,4 @@
+ out_unlock:
++    if (!prmem_pool_pmalloc_protected(&selinux_pool))
++        prmem_protect_pool(&selinux_pool);
+     mutex_unlock(&selinux_state.policy_mutex);
+@@ -796,2 +799,3 @@
+
++    prmem_protect_pool(&selinux_pool);
+     rcu_assign_pointer(selinux_state.policy, pol);
+@@ -808,2 +812,4 @@
+ out_unlock:
++    if (!prmem_pool_pmalloc_protected(&selinux_pool))
++        prmem_protect_pool(&selinux_pool);
+     mutex_unlock(&selinux_state.policy_mutex);
