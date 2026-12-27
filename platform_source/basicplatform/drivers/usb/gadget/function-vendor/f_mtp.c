@@ -1510,9 +1510,9 @@ static int mtp_ctrlrequest(struct usb_composite_dev *cdev, const struct usb_ctrl
 		/* Handle MTP OS descriptor */
 		DBG(cdev, "vendor request: %d index: %d value: %d length: %d\n",
 			ctrl->bRequest, w_index, w_value, w_length);
-		/* follow spec */
-		if (ctrl->bRequest == 1 && (ctrl->bRequestType & USB_DIR_IN)
-		    && (w_index == 4 || w_index == 5)) {
+		/* Leave interface extended properties (0x05) to libcomposite. */
+		if (ctrl->bRequest == 1 && w_index == MTP_EXT_CONFIG_INDEX &&
+		    ctrl->bRequestType == (USB_DIR_IN | USB_TYPE_VENDOR | USB_RECIP_DEVICE)) {
 			value = ((w_length < sizeof(mtp_ext_config_desc)) ?
 				 w_length : sizeof(mtp_ext_config_desc));
 			ret = memcpy_s(cdev->req->buf, USB_COMP_EP0_BUFSIZ, &mtp_ext_config_desc, value);
