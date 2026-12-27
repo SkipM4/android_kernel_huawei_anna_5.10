@@ -1,0 +1,12 @@
+--- a/kernel/manager/throne_tracker.c
++++ b/kernel/manager/throne_tracker.c
+@@ -303,5 +303,3 @@ void do_track_throne(void *data)
+     INIT_LIST_HEAD(&uid_list);
+-
+-    const struct cred *old_cred = override_creds(ksu_cred);
+
+     if (flags & TRACK_THRONE_FROM_RENAMEAT) {
+@@ -390,3 +388,2 @@ out:
+     }
+-    revert_creds(old_cred);
+ #ifdef CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER

@@ -15,4 +15,18 @@ ccflags-$(CONFIG_KSU_MANUAL_HOOK) += -include linux/bakasu.h
 ifdef CONFIG_HKIP_SELINUX_PROT
 CFLAGS_selinux/sepolicy.o += -include $(kbuild-dir)/policy_alloc.h
 endif
+
+ifdef CONFIG_HHEE
+# Keep package list access under the caller's credentials. Patch only the
+# output tree so that BakaSU's revision and version history stay intact.
+quiet_cmd_tracker = PATCH   $@
+      cmd_tracker = patch -s -f -F0 -o $@ $< < $(kbuild-dir)/tracker.patch
+
+targets += tracker.c
+$(obj)/tracker.c: $(src)/manager/throne_tracker.c $(kbuild-dir)/tracker.patch FORCE
+	$(call if_changed,tracker)
+
+$(obj)/manager/throne_tracker.o: $(obj)/tracker.c FORCE
+	$(call if_changed_rule,cc_o_c)
+endif
 endif
