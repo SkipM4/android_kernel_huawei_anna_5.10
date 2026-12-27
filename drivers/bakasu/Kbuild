@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-2.0
+ifdef CONFIG_KSU
+src := BakaSU/kernel
+
+# The manager, ksud and the driver all count commits in this repository.
+ifneq ($(shell git -C $(srctree)/BakaSU rev-parse --is-shallow-repository),false)
+$(error BakaSU requires full history; run git -C BakaSU fetch --unshallow --tags)
+endif
+
+include $(srctree)/$(src)/Kbuild
+
+ifdef CONFIG_HKIP_SELINUX_PROT
+CFLAGS_selinux/sepolicy.o += -include $(kbuild-dir)/policy_alloc.h
+endif
+endif

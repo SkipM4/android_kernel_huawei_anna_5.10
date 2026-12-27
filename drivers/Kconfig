@@ -296,4 +296,10 @@ source "drivers/sim_adapt/Kconfig"
 source "drivers/emcom/Kconfig"
 
 -source "drivers/ics_drivers/Kconfig"
+
+# Override BakaSU's default y: only enable it in defconfigs that opt in.
+config KSU
+	default n
+
+source "BakaSU/kernel/Kconfig"
 endmenu
